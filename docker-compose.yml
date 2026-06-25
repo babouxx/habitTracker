@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   db:
     image: postgres:15
@@ -22,6 +21,15 @@ services:
       DB_PASSWORD: habit
     ports:
       - "8080:8080"
+    networks:
+      - ht-net
+
+  frontend-angular:
+    build: ./frontend-angular
+    depends_on:
+      - backend
+    ports:
+      - "4200:80"
     networks:
       - ht-net
 

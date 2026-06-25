@@ -1,9 +1,11 @@
 package com.habittracker.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.util.UUID;
 
 @Entity
+@JsonIgnoreProperties("task")
 public class Subtask {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

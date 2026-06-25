@@ -1,10 +1,12 @@
 package com.habittracker.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
+@JsonIgnoreProperties("task")
 public class Occurrence {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

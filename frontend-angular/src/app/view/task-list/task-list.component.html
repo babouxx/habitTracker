@@ -1,0 +1,12 @@
+<div class="task-shell">
+    <section>
+        <h2>Tâches aujourd'hui</h2>
+        <div *ngIf="loading">Chargement...</div>
+        <div *ngIf="!loading && todayTasks.length === 0">Aucune tâche pour aujourd'hui.</div>
+        <ul>
+            <li *ngFor="let task of todayTasks">
+                <strong>{{ task.titre }}</strong> - {{ task.description }}
+            </li>
+        </ul>
+    </section>
+</div>
