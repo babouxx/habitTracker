@@ -1,0 +1,58 @@
+<section class="page-card">
+  <h2>Créer une tâche</h2>
+
+  <section class="card">
+    <h3>Créer une liste</h3>
+    <div class="inline-form">
+      <input type="text" [(ngModel)]="newListName" placeholder="Nom de la liste" />
+      <input type="color" [(ngModel)]="newListColor" />
+      <button type="button" (click)="createList()">Ajouter</button>
+    </div>
+    <div class="tag-list">
+      <span class="tag" *ngFor="let list of lists">
+        <span class="dot" [style.background]="list.couleur || '#2563eb'"></span>
+        {{ list.nom }}
+      </span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Détails de la tâche</h3>
+    <div class="grid-form">
+      <label>
+        Titre
+        <input type="text" [(ngModel)]="newTask.titre" placeholder="Ex. Faire du sport" />
+      </label>
+      <label>
+        Description
+        <textarea [(ngModel)]="newTask.description" rows="3"></textarea>
+      </label>
+      <label>
+        Date objectif
+        <input type="date" [(ngModel)]="newTask.dateObjectif" />
+      </label>
+      <label>
+        Liste
+        <select [(ngModel)]="newTask.liste">
+          <option [ngValue]="null">Sans liste</option>
+          <option *ngFor="let list of lists" [ngValue]="list">{{ list.nom }}</option>
+        </select>
+      </label>
+      <label>
+        Récurrence
+        <select [(ngModel)]="newTask.recurrence.type">
+          <option value="NONE">Aucune</option>
+          <option value="DAILY">Quotidienne</option>
+          <option value="WEEKLY">Hebdomadaire</option>
+          <option value="BUSINESS_DAYS">Jours ouvrés</option>
+          <option value="MONTHLY_FIXED">Mensuelle</option>
+        </select>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" [(ngModel)]="newTask.favori" />
+        Marquer comme favori
+      </label>
+    </div>
+    <button type="button" (click)="createTask()">Ajouter la tâche</button>
+  </section>
+</section>

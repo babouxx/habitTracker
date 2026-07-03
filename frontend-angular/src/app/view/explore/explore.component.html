@@ -1,0 +1,27 @@
+<section class="page-card">
+  <h2>Explorer</h2>
+
+  <section class="card">
+    <h3>Tâches importantes</h3>
+    <div class="task-card" *ngFor="let task of importantTasks">
+      <strong>{{ task.titre }}</strong>
+      <p *ngIf="task.description">{{ task.description }}</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Planifié / en retard</h3>
+    <div class="task-card" *ngFor="let task of plannedTasks">
+      <strong>{{ task.titre }}</strong>
+      <p *ngIf="task.description">{{ task.description }}</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Toutes les tâches</h3>
+    <div class="task-card" *ngFor="let task of allTasks">
+      <strong>{{ task.titre }}</strong>
+      <p *ngIf="task.description">{{ task.description }}</p>
+    </div>
+  </section>
+</section>

@@ -1,12 +1,38 @@
 <div class="task-shell">
-    <section>
-        <h2>Tâches aujourd'hui</h2>
-        <div *ngIf="loading">Chargement...</div>
-        <div *ngIf="!loading && todayTasks.length === 0">Aucune tâche pour aujourd'hui.</div>
-        <ul>
-            <li *ngFor="let task of todayTasks">
-                <strong>{{ task.titre }}</strong> - {{ task.description }}
-            </li>
-        </ul>
+  <section class="hero-card">
+    <div>
+      <h2>Ma journée</h2>
+      <p>{{ todayDate }}</p>
+    </div>
+    <div class="score-pill">
+      <strong>{{ score?.score_obj != null ? (score.score_obj * 100 | number: '1.0-0') : '—' }}%</strong>
+      <span>{{ score?.count || 0 }} occurrence(s)</span>
+    </div>
+  </section>
+
+  <div class="columns">
+    <section class="card">
+      <h3>Occurrences du jour</h3>
+      <div *ngIf="loading">Chargement...</div>
+      <div *ngIf="!loading && todayOccurrences.length === 0">Aucune occurrence pour aujourd'hui.</div>
+      <div class="task-card" *ngFor="let occurrence of todayOccurrences">
+        <label class="task-row">
+          <input type="checkbox" [checked]="occurrence.statut" (change)="toggleOccurrence(occurrence)" />
+          <span [class.done]="occurrence.statut">{{ occurrence.task?.titre || 'Tâche' }}</span>
+        </label>
+        <p *ngIf="occurrence.task?.description">{{ occurrence.task.description }}</p>
+      </div>
     </section>
+
+    <section class="card">
+      <h3>Tâches de la journée</h3>
+      <div class="task-card" *ngFor="let task of tasks">
+        <label class="task-row">
+          <input type="checkbox" [checked]="task.statut" (change)="toggleTask(task)" />
+          <span [class.done]="task.statut">{{ task.titre }}</span>
+        </label>
+        <p *ngIf="task.description">{{ task.description }}</p>
+      </div>
+    </section>
+  </div>
 </div>

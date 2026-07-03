@@ -15,9 +15,11 @@ bower_components/
 
 # IDEs and editors
 .idea/
+.vscode/
 
 # misc
 .sass-cache/
+.cache/
 connect.lock/
 coverage/
 libpeerconnection.log/
