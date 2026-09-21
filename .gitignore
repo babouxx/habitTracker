@@ -81,3 +81,24 @@ buildNumber.properties
 .classpath
 
 # End of https://www.toptal.com/developers/gitignore/api/java,maven,angular
+
+### Secrets ###
+.env
+.env.*
+!.env.example
+infra/**/secrets/
+
+### Expo / React Native (mobile/) ###
+.expo/
+.expo-shared/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+.metro-health-check*
+
+.claude
+CLAUDE.md
