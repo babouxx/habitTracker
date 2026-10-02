@@ -15,19 +15,19 @@ Coche au fur et à mesure : `[ ]` → `[x]`.
 
 ## Phase 0 — Amorçage
 
-- [ ] **0.1 Backend, projet vide qui démarre.** Nouveau `backend/` (tu peux repartir du `pom.xml` actuel ou d'un Spring Initializr) en Java 21, avec au minimum `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `postgresql`, `flyway-core` + `flyway-database-postgresql`. *Fait quand* : `mvn spring-boot:run` démarre sans erreur (même sans entité).
-- [ ] **0.2 PostgreSQL 17 en local.** Un moyen simple de lancer Postgres 17 en local (Docker `docker run` suffit à ce stade, pas besoin du Compose complet). *Fait quand* : tu peux t'y connecter avec un client SQL.
-- [ ] **0.3 Mobile, projet vide qui démarre.** `npx create-expo-app` dans `mobile/`, ajout d'Expo Router. *Fait quand* : `npx expo start --web` affiche l'écran par défaut dans le navigateur.
+- [x] **0.1 Backend, projet vide qui démarre.** Nouveau `backend/` (tu peux repartir du `pom.xml` actuel ou d'un Spring Initializr) en Java 21, avec au minimum `spring-boot-starter-web`, `spring-boot-starter-data-jpa`, `postgresql`, `flyway-core` + `flyway-database-postgresql`. *Fait quand* : `mvn spring-boot:run` démarre sans erreur (même sans entité).
+- [x] **0.2 PostgreSQL 17 en local.** Un moyen simple de lancer Postgres 17 en local (Docker `docker run` suffit à ce stade, pas besoin du Compose complet). *Fait quand* : tu peux t'y connecter avec un client SQL.
+- [x] **0.3 Mobile, projet vide qui démarre.** `npx create-expo-app` dans `mobile/`, ajout d'Expo Router. *Fait quand* : `npx expo start --web` affiche l'écran par défaut dans le navigateur.
 
 ## Phase 1 — Fondations backend (domaine pur)
 
-- [ ] **1.1 Moteur de récurrence.** `RecurrenceRule` + `RecurrenceEngine` en Strategy (`DailyStrategy`, `WeeklyStrategy`, `MonthlyFixedDayStrategy`, `MonthlyWeekdayStrategy`, `CustomIntervalStrategy`) — **aucune dépendance Spring/JPA**, fonction pure `occursOn(rule, date) -> boolean`. *Fait quand* : tests unitaires paramétrés couvrant chaque type + les cas limites (année bissextile, 31→30, "5e lundi" absent certains mois, règle de non-report vérifiée par un test négatif explicite).
-- [ ] **1.2 Entités JPA de base + migrations Flyway.** `User`, `Category`, `Tag`, `RecurrenceRule`, `Task`, `Subtask`, `TaskOccurrence` (schéma détaillé section 4.3 du plan — PK `BIGINT IDENTITY`, `user_id` sur chaque entité, contrainte `UNIQUE(task_id, occurrence_date)`). *Fait quand* : `mvn spring-boot:run` applique les migrations sur la Postgres locale sans erreur, `hibernate.ddl-auto=validate` ne râle pas.
-- [ ] **1.3 Lecture hybride des occurrences.** `OccurrenceService` : lit les `TaskOccurrence` matérialisées, calcule à la volée (sans écrire) pour les dates hors fenêtre — logique décrite section 6 du plan (juste la lecture ici, pas encore le job Batch qui matérialise). *Fait quand* : test `@DataJpaTest` qui vérifie les deux branches (matérialisée / virtuelle).
+- [x] **1.1 Moteur de récurrence.** `RecurrenceRule` + `RecurrenceEngine` en Strategy (`DailyStrategy`, `WeeklyStrategy`, `MonthlyFixedDayStrategy`, `MonthlyWeekdayStrategy`, `CustomIntervalStrategy`) — **aucune dépendance Spring/JPA**, fonction pure `occursOn(rule, date) -> boolean`. *Fait quand* : tests unitaires paramétrés couvrant chaque type + les cas limites (année bissextile, 31→30, "5e lundi" absent certains mois, règle de non-report vérifiée par un test négatif explicite).
+- [x] **1.2 Entités JPA de base + migrations Flyway.** `User`, `Category`, `Tag`, `RecurrenceRule`, `Task`, `Subtask`, `TaskOccurrence` (schéma détaillé section 4.3 du plan — PK `BIGINT IDENTITY`, `user_id` sur chaque entité, contrainte `UNIQUE(task_id, occurrence_date)`). *Fait quand* : `mvn spring-boot:run` applique les migrations sur la Postgres locale sans erreur, `hibernate.ddl-auto=validate` ne râle pas.
+- [x] **1.3 Lecture hybride des occurrences.** `OccurrenceService` : lit les `TaskOccurrence` matérialisées, calcule à la volée (sans écrire) pour les dates hors fenêtre — logique décrite section 6 du plan (juste la lecture ici, pas encore le job Batch qui matérialise). *Fait quand* : test `@DataJpaTest` qui vérifie les deux branches (matérialisée / virtuelle).
 
 ## Phase 2 — Authentification
 
-- [ ] **2.1 JWT stateless.** `AuthController` (`/api/auth/register`, `/login`, `/refresh`), `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` (stateless, BCrypt), table + entité `RefreshToken` (rotation, hash SHA-256 — section 8 du plan). *Fait quand* : test d'intégration qui couvre les 3 cas — public sans token, protégé sans/avec mauvais token → erreur, protégé avec token valide → accès.
+- [x] **2.1 JWT stateless.** `AuthController` (`/api/auth/register`, `/login`, `/refresh`), `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` (stateless, BCrypt), table + entité `RefreshToken` (rotation, hash SHA-256 — section 8 du plan). *Fait quand* : test d'intégration qui couvre les 3 cas — public sans token, protégé sans/avec mauvais token → erreur, protégé avec token valide → accès.
 
 ## Phase 3 — GraphQL CRUD Tâches
 
@@ -66,3 +66,12 @@ Coche au fur et à mesure : `[ ]` → `[x]`.
 ## Backlog (V2+, pas maintenant)
 
 Planning auto (`Goal`→`ScheduleSlot`), drag & drop, suivi quantitatif des habitudes, notifications, Caddy si accès public voulu — cf. section 14 du plan. Ne pas anticiper ces tâches tant que la V1 n'est pas bouclée (risque de sur-ingénierie déjà identifié dans le cahier des charges).
+
+
+## Note perso
+
+- Super productivity => https://super-productivity.com/
+    - super inspiration a prendre
+
+- Construction faite
+    - suppr le dossier mobile-habitracker et tout mettre directement dans mobile

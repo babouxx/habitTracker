@@ -1,0 +1,24 @@
+# Profil "test" : activé par @IntegrationTest. La datasource vient de Testcontainers (@ServiceConnection).
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate          # Flyway construit le schéma, Hibernate ne fait que vérifier
+  batch:
+    job:
+      enabled: false              # le job nocturne ne doit jamais se lancer tout seul au démarrage
+
+# Clés RSA jetables pour les tests (KeyPairManager) : pas de /app/keys sur un poste Windows.
+jwt:
+  key:
+    private-path: ${java.io.tmpdir}/habittracker-test-keys/private_key.pem
+    public-path: ${java.io.tmpdir}/habittracker-test-keys/public_key.pem
+
+security:
+  jwt:
+    expiration-minutes: 15
+    # Si tu passes en HS256 comme le prévoit le plan §8, renomme cette propriété selon ta config.
+    secret: dGVzdC1vbmx5LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2R1Y3Rpb24tNDgtYnl0ZXMhIQ==
+
+app:
+  registration:
+    enabled: true

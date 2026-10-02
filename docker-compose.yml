@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15
+    image: postgres:17
     environment:
       POSTGRES_DB: habittracker
       POSTGRES_USER: habit
@@ -19,6 +19,7 @@ services:
       DB_NAME: habittracker
       DB_USER: habit
       DB_PASSWORD: habit
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET manquant, generer avec openssl rand -base64 48}
     ports:
       - "8080:8080"
     networks:

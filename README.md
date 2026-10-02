@@ -23,7 +23,7 @@ Stack cible v2 : Spring Boot / Java 21 / GraphQL / Spring Batch / PostgreSQL 17 
 
 ## Prérequis
 
-- Java 17+
+- Java 21+
 - Maven
 - Node.js 18+
 - Docker / Docker Compose
