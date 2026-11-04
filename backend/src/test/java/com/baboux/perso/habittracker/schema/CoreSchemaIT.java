@@ -50,7 +50,7 @@ class CoreSchemaIT extends AbstractPostgresIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"app_user", "category", "tag", "task_tag", "recurrence_rule", "task", "subtask", "task_occurrence"})
+    @ValueSource(strings = {"app_user", "category", "tag", "task_tag", "recurrence_rule", "task", "subtask"})
     void coreTableExists(String table) {
         assertThat(db.count("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?", table))
                 .as("table %s", table).isEqualTo(1);
@@ -58,7 +58,7 @@ class CoreSchemaIT extends AbstractPostgresIT {
 
     /** Plan §4.2 : BIGINT GENERATED ALWAYS AS IDENTITY, pas d'UUID ni de SERIAL. */
     @ParameterizedTest
-    @ValueSource(strings = {"app_user", "category", "tag", "recurrence_rule", "task", "subtask", "task_occurrence"})
+    @ValueSource(strings = {"app_user", "category", "tag", "recurrence_rule", "task", "subtask"})
     void primaryKeyIsBigintIdentity(String table) {
         List<String> column = jdbc.queryForList("""
                 SELECT data_type || '/' || is_identity || '/' || coalesce(identity_generation, '')
@@ -70,22 +70,13 @@ class CoreSchemaIT extends AbstractPostgresIT {
 
     /** Principe §2.5 : chaque entité métier porte un user_id obligatoire, même en mono-utilisateur. */
     @ParameterizedTest
-    @ValueSource(strings = {"category", "tag", "recurrence_rule", "task", "task_occurrence"})
+    @ValueSource(strings = {"category", "tag", "recurrence_rule", "task"})
     void businessTablesHaveMandatoryUserId(String table) {
         List<String> nullable = jdbc.queryForList("""
                 SELECT is_nullable FROM information_schema.columns
                 WHERE table_schema = 'public' AND table_name = ? AND column_name = 'user_id'""", String.class, table);
 
         assertThat(nullable).as("%s.user_id", table).containsExactly("NO");
-    }
-
-    /** Plan §12.3 : PENDING/DONE/MISSED/SKIPPED, et surtout pas de POSTPONED (règle de non-report). */
-    @Test
-    void occurrenceStatusEnumHasNoPostponedValue() {
-        List<String> values = jdbc.queryForList(
-                "SELECT unnest(enum_range(NULL::occurrence_status))::text", String.class);
-
-        assertThat(values).containsExactlyInAnyOrder("PENDING", "DONE", "MISSED", "SKIPPED");
     }
 
     @Test
@@ -138,43 +129,6 @@ class CoreSchemaIT extends AbstractPostgresIT {
     }
 
     @Test
-    void newOccurrenceDefaultsToPending() {
-        long user = db.insertUser("schema@test.dev");
-        long rule = db.insertDailyRule(user, LocalDate.of(2026, 1, 1));
-        long task = db.insertTask(user, "Sport", rule);
-        jdbc.update("INSERT INTO task_occurrence (task_id, user_id, occurrence_date) VALUES (?, ?, DATE '2026-01-01')", task, user);
-
-        assertThat(jdbc.queryForObject("SELECT status::text FROM task_occurrence WHERE task_id = ?", String.class, task))
-                .isEqualTo("PENDING");
-    }
-
-    /** Pierre angulaire de l'idempotence du batch (plan §4.4 et §6). */
-    @Test
-    void sameTaskCannotHaveTwoOccurrencesOnTheSameDate() {
-        long user = db.insertUser("unique@test.dev");
-        long rule = db.insertDailyRule(user, LocalDate.of(2026, 1, 1));
-        long task = db.insertTask(user, "Lecture", rule);
-        db.insertOccurrence(task, user, rule, LocalDate.of(2026, 1, 1), "PENDING");
-
-        assertThatThrownBy(() -> db.insertOccurrence(task, user, rule, LocalDate.of(2026, 1, 1), "DONE"))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    void onConflictDoNothingIsANoOpOnDuplicateOccurrence() {
-        long user = db.insertUser("conflict@test.dev");
-        long rule = db.insertDailyRule(user, LocalDate.of(2026, 1, 1));
-        long task = db.insertTask(user, "Méditation", rule);
-        String insert = """
-                INSERT INTO task_occurrence (task_id, user_id, recurrence_rule_id, occurrence_date)
-                VALUES (?, ?, ?, DATE '2026-01-02')
-                ON CONFLICT (task_id, occurrence_date) DO NOTHING""";
-
-        assertThat(jdbc.update(insert, task, user, rule)).isEqualTo(1);
-        assertThat(jdbc.update(insert, task, user, rule)).isZero();
-    }
-
-    @Test
     void categoryNameIsUniquePerUserOnly() {
         long alice = db.insertUser("alice@test.dev");
         long bob = db.insertUser("bob@test.dev");
@@ -196,16 +150,13 @@ class CoreSchemaIT extends AbstractPostgresIT {
     }
 
     @Test
-    void deletingATaskCascadesToSubtasksAndOccurrences() {
+    void deletingATaskCascadesToSubtasks() {
         long user = db.insertUser("cascade@test.dev");
-        long rule = db.insertDailyRule(user, LocalDate.of(2026, 1, 1));
-        long task = db.insertTask(user, "Ranger", rule);
+        long task = db.insertTask(user, "Ranger");
         jdbc.update("INSERT INTO subtask (task_id, title) VALUES (?, 'Bureau')", task);
-        db.insertOccurrence(task, user, rule, LocalDate.of(2026, 1, 1), "DONE");
 
         jdbc.update("DELETE FROM task WHERE id = ?", task);
 
         assertThat(db.count("SELECT count(*) FROM subtask WHERE task_id = ?", task)).isZero();
-        assertThat(db.count("SELECT count(*) FROM task_occurrence WHERE task_id = ?", task)).isZero();
     }
 }

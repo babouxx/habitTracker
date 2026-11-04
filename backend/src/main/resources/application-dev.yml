@@ -1,0 +1,12 @@
+# Profil "dev" : mvn spring-boot:run -Dspring-boot.run.profiles=dev
+# Valeurs de confort pour le poste local uniquement, jamais utilisées hors de ce profil.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:habit}
+  graphql:
+    graphiql:
+      enabled: true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LW5ldmVyLXVzZS1vdXRzaWRlLXByb2ZpbGUtZGV2LTQ4Yg==}

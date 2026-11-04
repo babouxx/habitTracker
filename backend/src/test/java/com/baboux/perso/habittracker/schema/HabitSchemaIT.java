@@ -41,7 +41,7 @@ class HabitSchemaIT extends AbstractPostgresIT {
     void setUp() {
         jdbc = new JdbcTemplate(dataSource);
         db = new TestDatabase(jdbc);
-        userId = db.insertUser("habits@test.dev");
+        userId = db.insertUser("habit-schema@test.dev");
     }
 
     @ParameterizedTest

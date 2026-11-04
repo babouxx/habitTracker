@@ -1,0 +1,7 @@
+type DailyScore { date: Date!  globalScore: Float }   # null = jour neutre, jamais 0
+type HeatmapDay { date: Date!  globalScore: Float }
+
+extend type Query {
+    dailyScore(date: Date!): DailyScore
+    heatmap(year: Int!): [HeatmapDay!]!
+}

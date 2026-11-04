@@ -18,10 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -65,13 +62,15 @@ public class Task {
     @Column(name = "due_at")
     private Instant dueAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "due_kind", nullable = false)
+    private DueKind dueKind = DueKind.EXACT;
+
+    @Column(name = "remind_at")
+    private Instant remindAt;
+
     @Column(name = "estimated_duration_minutes")
     private Integer estimatedDurationMinutes;
-
-    /** null = tâche ponctuelle. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "recurrence_rule_id")
-    private RecurrenceRuleEntity recurrenceRule;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
@@ -106,9 +105,5 @@ public class Task {
     public Task(Long userId, String title) {
         this.userId = userId;
         this.title = title;
-    }
-
-    public boolean isRecurring() {
-        return recurrenceRule != null;
     }
 }

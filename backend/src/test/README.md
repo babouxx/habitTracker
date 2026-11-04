@@ -5,9 +5,7 @@ comportement attendu (critères "Fait quand" du TODO + règles du plan de dével
 
 ## Workflow
 
-1. Tu démarres une tâche → tu supprimes sa ligne `<testExclude>` dans `backend/pom.xml`.
-2. Les tests de la tâche compilent (ou pas, s'il manque des classes) et passent au rouge.
-3. Tu codes jusqu'au vert. Tu peux adapter un test si le contrat te semble mauvais, mais la modification doit être justifiée à la relecture.
+Tu peux adapter un test si le contrat te semble mauvais, mais la modification doit être justifiée à la relecture.
 
 ```bash
 mvn test      # unitaires (*Test) : rapides, sans Docker
@@ -20,7 +18,6 @@ mvn verify    # + intégration (*IT) : Testcontainers PostgreSQL 17, Docker Desk
 |---|---|---|
 | 1.1 Moteur de récurrence | `recurrence/RecurrenceEngineTest`, `recurrence/RecurrenceRuleTest` | unitaire pur |
 | 1.2 Entités + Flyway | `schema/CoreSchemaIT` | `@DataJpaTest` + Postgres |
-| 1.3 Lecture hybride | `occurrence/OccurrenceServiceIT` | `@DataJpaTest` + Postgres |
 | 2.1 JWT | `security/AuthFlowIT` | `@SpringBootTest` + MockMvc |
 | 3.1 GraphQL CRUD | `task/TaskGraphQlIT`, `graphql/GraphQlHardeningIT`, `graphql/GraphQlIntrospectionDevIT` | `@SpringBootTest` + `/graphql` |
 | 4.1 Habit/HabitEntry | `schema/HabitSchemaIT` | `@DataJpaTest` + Postgres |
@@ -28,6 +25,7 @@ mvn verify    # + intégration (*IT) : Testcontainers PostgreSQL 17, Docker Desk
 | 4.3 GraphQL Habit | `habit/HabitGraphQlIT` | `@SpringBootTest` + `/graphql` |
 | 5.1 Job nocturne | `batch/NightlyMaintenanceJobIT` | `@SpringBootTest` + Spring Batch |
 | 6.1 Scoring | `scoring/ScoreCalculatorTest`, `scoring/ScoringGraphQlIT` | unitaire + `/graphql` |
+| Hors TODO : Ma journée | `today/TodayGraphQlIT` | `@SpringBootTest` + `/graphql` |
 
 ## Principes
 
@@ -46,8 +44,10 @@ mvn verify    # + intégration (*IT) : Testcontainers PostgreSQL 17, Docker Desk
 - `days_of_week` en numérotation ISO (lundi = 1 … dimanche = 7).
 - Une ressource d'un autre utilisateur répond `NOT_FOUND` (et pas `FORBIDDEN`), pour ne pas révéler son existence.
 - `deleteTask` fait une suppression douce (`archived_at`), conformément au plan §4.3.
+- Les tâches récurrentes et les occurrences ont été retirées (plan §12.9) : `OccurrenceServiceIT` est supprimé, et les tests
+  qui en dépendaient dans `CoreSchemaIT`, `TaskGraphQlIT`, `ScoringGraphQlIT` et `NightlyMaintenanceJobIT` sont réécrits.
 - `logHabitEntry(done: false)` sur le jour courant retire la coche sans casser la série de la veille : c'est le batch
-  qui détecte les jours manqués.
+  qui détecte les jours manqués. La ligne étant supprimée, la mutation renvoie alors `null` : son type est `HabitEntry`, pas `HabitEntry!`.
 - Refresh token réutilisé → toute la famille de tokens est révoquée (détection de vol, plan §8).
 - Pour 3.1 et 4.3, le TODO parle de `@GraphQlTest` : on a préféré des tests d'intégration sur `/graphql`, qui ne
   dépendent que du schéma et vérifient en plus la sécurité et l'isolation entre utilisateurs. Tu peux ajouter des

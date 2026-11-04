@@ -1,0 +1,15 @@
+type TodayView {
+    date: Date!
+    tasks: [Task!]!
+    reminders: [Task!]!            # rappels arrivés à échéance sur une tâche encore ouverte
+    upcomingReminders: [Task!]!    # à planifier en notification locale sur le téléphone
+    habits: [Habit!]!
+    score: Float
+}
+
+type Me { email: String!  timezone: String! }
+
+extend type Query {
+    me: Me!
+    today(date: Date): TodayView!       # sans date : aujourd'hui dans le fuseau de l'utilisateur
+}

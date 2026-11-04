@@ -30,8 +30,7 @@ import static org.assertj.core.api.Assertions.within;
  * type Query { dailyScore(date: Date!): DailyScore   heatmap(year: Int!): [HeatmapDay!]! }
  * </pre>
  *
- * <p>Le score ne lit que des lignes matérialisées (plan §6) : ici, on les insère en SQL. Les jours passés
- * sont lus depuis {@code daily_score} (clos par le batch), le jour courant est calculé à la volée.
+ * <p>Les jours passés sont lus depuis {@code daily_score} (clos par le batch), le jour courant est calculé à la volée.
  */
 @IntegrationTest
 class ScoringGraphQlIT extends AbstractPostgresIT {
@@ -76,12 +75,9 @@ class ScoringGraphQlIT extends AbstractPostgresIT {
     }
 
     @Test
-    void todayIsComputedFromMaterializedOccurrences() throws Exception {
-        long rule = db.insertDailyRule(userId, TODAY.minusDays(10));
-        long sport = db.insertTask(userId, "Sport", rule);
-        long lecture = db.insertTask(userId, "Lecture", rule);
-        db.insertOccurrence(sport, userId, rule, TODAY, "DONE");
-        db.insertOccurrence(lecture, userId, rule, TODAY, "PENDING");
+    void todayIsComputedFromTasksDueToday() throws Exception {
+        db.insertTaskDue(userId, "Sport", TODAY, "DONE");
+        db.insertTaskDue(userId, "Lecture", TODAY, "TODO");
 
         Response response = graphQl.execute(DAILY_SCORE, Map.of("date", TODAY.toString()), token).assertNoErrors();
 
@@ -89,10 +85,8 @@ class ScoringGraphQlIT extends AbstractPostgresIT {
     }
 
     @Test
-    void allMissedDayIsZeroNotNull() throws Exception {
-        long rule = db.insertDailyRule(userId, TODAY.minusDays(10));
-        long sport = db.insertTask(userId, "Sport", rule);
-        db.insertOccurrence(sport, userId, rule, TODAY, "MISSED");
+    void nothingDoneIsZeroNotNull() throws Exception {
+        db.insertTaskDue(userId, "Sport", TODAY, "TODO");
 
         Response response = graphQl.execute(DAILY_SCORE, Map.of("date", TODAY.toString()), token).assertNoErrors();
 

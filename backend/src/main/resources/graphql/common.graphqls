@@ -1,0 +1,12 @@
+scalar Date        # "2026-03-15"
+scalar DateTime    # ISO-8601, ex. "2026-03-15T08:00:00Z"
+
+type PageInfo {
+    hasNextPage: Boolean!
+    hasPreviousPage: Boolean!
+    startCursor: String
+    endCursor: String
+}
+
+type Query          # vide ici, chaque domaine l'étend
+type Mutation

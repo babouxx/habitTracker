@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * type Query    { habits: [Habit!]!   habit(id: ID!): Habit }
  * type Mutation { createHabit(input: CreateHabitInput!): Habit!
  *                 updateHabit(id: ID!, input: UpdateHabitInput!): Habit!
- *                 logHabitEntry(habitId: ID!, date: Date!, done: Boolean, value: Float, note: String): HabitEntry! }
+ *                 logHabitEntry(habitId: ID!, date: Date!, done: Boolean, value: Float, note: String): HabitEntry }   # null = coche retirée
  * </pre>
  *
  * <p>"Aujourd'hui" = {@code FixedClockConfig.TODAY} (bean {@code Clock} injecté).
@@ -176,6 +176,144 @@ class HabitGraphQlIT extends AbstractPostgresIT {
             String id = createHabitId("Nom", token);
 
             graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("name", "")), token).assertErrorCode("VALIDATION");
+        }
+    }
+
+    @Nested
+    class Goals {
+
+        private static final String LOG_VALUE = """
+                mutation($habitId: ID!, $date: Date!, $value: Float) {
+                  logHabitEntry(habitId: $habitId, date: $date, value: $value) { status value }
+                }""";
+
+        private String createGoal(String input) throws Exception {
+            return graphQl.execute("mutation { createHabit(input: " + input + ") { id } }", token)
+                    .assertNoErrors().path("$.data.createHabit.id");
+        }
+
+        private String statusAfterLogging(String id, double value) throws Exception {
+            return graphQl.execute(LOG_VALUE, Map.of("habitId", id, "date", TODAY.toString(), "value", value), token)
+                    .assertNoErrors().path("$.data.logHabitEntry.status");
+        }
+
+        @Test
+        void reachingATargetIsDone() throws Exception {
+            String id = createGoal("{ name: \"Pages\", goalType: AT_LEAST, targetValue: 20.5, unit: \"pages\" }");
+
+            assertThat(statusAfterLogging(id, 20.0)).isEqualTo("MISSED");
+            assertThat(statusAfterLogging(id, 20.5)).isEqualTo("DONE");
+        }
+
+        @Test
+        void stayingUnderALimitIsDone() throws Exception {
+            String id = createGoal("{ name: \"Cafés\", goalType: AT_MOST, targetValue: 3 }");
+
+            assertThat(statusAfterLogging(id, 3.0)).isEqualTo("DONE");
+            assertThat(statusAfterLogging(id, 3.5)).isEqualTo("MISSED");
+        }
+
+        @Test
+        void durationIsCountedInMinutes() throws Exception {
+            String id = createGoal("{ name: \"Lecture\", goalType: DURATION, targetValue: 30 }");
+
+            Response habit = graphQl.execute("query($id: ID!) { habit(id: $id) { goalType unit trackingType } }", Map.of("id", id), token)
+                    .assertNoErrors();
+
+            assertThat(habit.<String>path("$.data.habit.unit")).isEqualTo("min");
+            assertThat(habit.<String>path("$.data.habit.trackingType")).isEqualTo("QUANTITATIVE");
+            assertThat(statusAfterLogging(id, 30.0)).isEqualTo("DONE");
+        }
+
+        @Test
+        void aNumericGoalNeedsATarget() throws Exception {
+            graphQl.execute("mutation { createHabit(input: { name: \"Eau\", goalType: AT_LEAST }) { id } }", token)
+                    .assertErrorCode("VALIDATION");
+        }
+
+        @Test
+        void aNumericGoalNeedsAValueToBeLogged() throws Exception {
+            String id = createGoal("{ name: \"Pages\", goalType: AT_LEAST, targetValue: 20 }");
+
+            log(id, TODAY.toString(), true, null).assertErrorCode("VALIDATION");
+        }
+
+        @Test
+        void aPartialValueTodayDoesNotBreakTheStreak() throws Exception {
+            String id = createGoal("{ name: \"Pages\", goalType: AT_LEAST, targetValue: 20 }");
+            graphQl.execute(LOG_VALUE, Map.of("habitId", id, "date", TODAY.minusDays(1).toString(), "value", 25.0), token).assertNoErrors();
+
+            statusAfterLogging(id, 5.0);
+
+            assertThat(getHabit(id).assertNoErrors().<Integer>path("$.data.habit.currentStreak"))
+                    .as("la journée est encore ouverte").isEqualTo(1);
+        }
+    }
+
+    @Nested
+    class Edit {
+
+        private static final String UPDATE = """
+                mutation($id: ID!, $input: UpdateHabitInput!) {
+                  updateHabit(id: $id, input: $input) { goalType targetValue unit timesPerWeek recurrence { type } }
+                }""";
+
+        @Test
+        void goalCanBeChanged() throws Exception {
+            String id = createHabitId("Lire", token);
+
+            Response response = graphQl.execute(UPDATE, Map.of("id", id,
+                    "input", Map.of("goalType", "AT_LEAST", "targetValue", 10.0, "unit", "pages")), token).assertNoErrors();
+
+            assertThat(response.<String>path("$.data.updateHabit.goalType")).isEqualTo("AT_LEAST");
+            assertThat(response.<String>path("$.data.updateHabit.unit")).isEqualTo("pages");
+        }
+
+        @Test
+        void frequencyCanBecomeWeeklyAndKeepsTheOldRuleVersion() throws Exception {
+            String id = createHabitId("Sport", token);
+
+            Response response = graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("timesPerWeek", 3)), token).assertNoErrors();
+
+            assertThat(response.<Integer>path("$.data.updateHabit.timesPerWeek")).isEqualTo(3);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM recurrence_rule WHERE superseded_by_id IS NOT NULL", Integer.class))
+                    .isEqualTo(1);
+        }
+
+        @Test
+        void frequencyCanGoBackToARuleAndClearsTheWeeklyTarget() throws Exception {
+            String id = createHabitId("Sport", token);
+            graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("timesPerWeek", 3)), token).assertNoErrors();
+
+            Response response = graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("recurrence",
+                    Map.of("type", "WEEKLY", "startDate", TODAY.toString(), "daysOfWeek", List.of(1, 3)))), token).assertNoErrors();
+
+            assertThat(response.<Object>path("$.data.updateHabit.timesPerWeek")).isNull();
+            assertThat(response.<String>path("$.data.updateHabit.recurrence.type")).isEqualTo("WEEKLY");
+        }
+
+        @Test
+        void aRuleAndATimesPerWeekAreExclusive() throws Exception {
+            String id = createHabitId("Sport", token);
+
+            graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("timesPerWeek", 3,
+                            "recurrence", Map.of("type", "DAILY", "startDate", TODAY.toString()))), token)
+                    .assertErrorCode("VALIDATION");
+        }
+
+        @Test
+        void timesPerWeekIsBetween1And7() throws Exception {
+            String id = createHabitId("Sport", token);
+
+            graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("timesPerWeek", 8)), token).assertErrorCode("VALIDATION");
+        }
+
+        @Test
+        void anotherUsersHabitCannotBeEdited() throws Exception {
+            String id = createHabitId("Sport", token);
+            String intruder = AuthSupport.bearer(AuthSupport.registerAndLogin(mvc, "intrus@test.dev"));
+
+            graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("name", "Piraté")), intruder).assertErrorCode("NOT_FOUND");
         }
     }
 

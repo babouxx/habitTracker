@@ -31,24 +31,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * scalar DateTime    # ISO-8601
  * enum Priority { LOW MEDIUM HIGH URGENT }
  * enum TaskStatus { TODO IN_PROGRESS DONE CANCELLED }
- * enum RecurrenceType { DAILY WEEKLY MONTHLY CUSTOM }
+ * enum DueKind { EXACT END_OF_MONTH END_OF_YEAR }
  *
  * type Task { id: ID!  title: String!  description: String  priority: Priority!  status: TaskStatus!
- *             dueAt: DateTime  category: Category  tags: [Tag!]!  subtasks: [Subtask!]!  recurrence: RecurrenceRule }
+ *             dueAt: DateTime  dueKind: DueKind!  remindAt: DateTime  category: Category  tags: [Tag!]!  subtasks: [Subtask!]! }
  * type Subtask { id: ID!  title: String!  done: Boolean!  position: Int!  task: Task! }
  * type Category { id: ID!  name: String!  color: String! }
  * type Tag { id: ID!  name: String!  color: String! }
- * type RecurrenceRule { type: RecurrenceType!  startDate: Date!  endDate: Date  intervalDays: Int
- *                       daysOfWeek: [Int!]  monthDay: Int  monthWeekOrdinal: Int  monthWeekDay: Int }
  * type TaskConnection { edges: [TaskEdge!]!  pageInfo: PageInfo! }
  * type TaskEdge { node: Task!  cursor: String! }
  * type PageInfo { hasNextPage: Boolean!  hasPreviousPage: Boolean!  startCursor: String  endCursor: String }
  *
- * input RecurrenceInput { type: RecurrenceType!  startDate: Date!  endDate: Date  intervalDays: Int
- *                         daysOfWeek: [Int!]  monthDay: Int  monthWeekOrdinal: Int  monthWeekDay: Int }
- * input CreateTaskInput { title: String!  description: String  priority: Priority  dueAt: DateTime
- *                         categoryId: ID  tagIds: [ID!]  recurrence: RecurrenceInput }
- * input UpdateTaskInput { title: String  description: String  priority: Priority  status: TaskStatus  categoryId: ID }
+ * input CreateTaskInput { title: String!  description: String  priority: Priority  dueAt: DateTime  dueKind: DueKind
+ *                         remindAt: DateTime  categoryId: ID  tagIds: [ID!] }
+ * input UpdateTaskInput { title: String  description: String  priority: Priority  status: TaskStatus  dueAt: DateTime
+ *                         dueKind: DueKind  remindAt: DateTime  categoryId: ID }
  * input CreateCategoryInput { name: String!  color: String! }
  * input CreateTagInput { name: String!  color: String! }
  *
@@ -135,29 +132,8 @@ class TaskGraphQlIT extends AbstractPostgresIT {
         }
 
         @Test
-        void createsARecurringTask() throws Exception {
-            Map<String, Object> recurrence = Map.of("type", "WEEKLY", "startDate", "2026-03-02", "daysOfWeek", List.of(1, 3));
-            String id = createTask(Map.of("title", "Salle de sport", "recurrence", recurrence), token)
-                    .assertNoErrors().path("$.data.createTask.id");
-
-            Response response = graphQl.execute("""
-                    query($id: ID!) { task(id: $id) { recurrence { type startDate daysOfWeek } } }""", Map.of("id", id), token);
-
-            assertThat(response.assertNoErrors().<String>path("$.data.task.recurrence.type")).isEqualTo("WEEKLY");
-            assertThat(response.<String>path("$.data.task.recurrence.startDate")).isEqualTo("2026-03-02");
-            assertThat(response.<List<Integer>>path("$.data.task.recurrence.daysOfWeek")).containsExactlyInAnyOrder(1, 3);
-        }
-
-        @Test
         void blankTitleIsAValidationError() throws Exception {
             createTask(Map.of("title", "   "), token).assertErrorCode("VALIDATION");
-        }
-
-        @Test
-        void invalidRecurrenceIsAValidationError() throws Exception {
-            Map<String, Object> weeklyWithoutDays = Map.of("type", "WEEKLY", "startDate", "2026-03-02");
-
-            createTask(Map.of("title", "Bizarre", "recurrence", weeklyWithoutDays), token).assertErrorCode("VALIDATION");
         }
 
         @Test
@@ -376,6 +352,56 @@ class TaskGraphQlIT extends AbstractPostgresIT {
             String intruder = AuthSupport.bearer(AuthSupport.registerAndLogin(mvc, "intrus@test.dev"));
 
             graphQl.execute(TOGGLE, Map.of("id", subtaskId), intruder).assertErrorCode("NOT_FOUND");
+        }
+    }
+
+    @Nested
+    class DeadlinesAndReminders {
+
+        private static final String CREATE = """
+                mutation($input: CreateTaskInput!) { createTask(input: $input) { id dueAt dueKind remindAt } }""";
+        private static final String UPDATE = """
+                mutation($id: ID!, $input: UpdateTaskInput!) { updateTask(id: $id, input: $input) { dueAt dueKind remindAt } }""";
+
+        @Test
+        void endOfMonthGoesToTheLastInstantOfTheCurrentMonth() throws Exception {
+            Response response = graphQl.execute(CREATE, Map.of("input", Map.of("title", "Impôts", "dueKind", "END_OF_MONTH")), token)
+                    .assertNoErrors();
+
+            assertThat(response.<String>path("$.data.createTask.dueKind")).isEqualTo("END_OF_MONTH");
+            assertThat(response.<String>path("$.data.createTask.dueAt")).startsWith("2026-03-31T21:59:59");   // heure d'été à Paris
+        }
+
+        @Test
+        void endOfYearUsesTheGivenDateAsReference() throws Exception {
+            Response response = graphQl.execute(CREATE, Map.of("input",
+                            Map.of("title", "Bilan", "dueKind", "END_OF_YEAR", "dueAt", "2027-02-01T12:00:00Z")), token)
+                    .assertNoErrors();
+
+            assertThat(response.<String>path("$.data.createTask.dueAt")).startsWith("2027-12-31T22:59:59");
+        }
+
+        @Test
+        void reminderIsStoredAndCanBeCleared() throws Exception {
+            String id = graphQl.execute(CREATE, Map.of("input", Map.of("title", "Appeler", "remindAt", "2026-03-20T08:00:00Z")), token)
+                    .assertNoErrors().path("$.data.createTask.id");
+
+            Map<String, Object> clear = new HashMap<>();
+            clear.put("remindAt", null);
+            Response cleared = graphQl.execute(UPDATE, Map.of("id", id, "input", clear), token).assertNoErrors();
+
+            assertThat(cleared.<Object>path("$.data.updateTask.remindAt")).isNull();
+        }
+
+        @Test
+        void omittedDeadlineIsLeftUnchanged() throws Exception {
+            String id = graphQl.execute(CREATE, Map.of("input", Map.of("title", "Garder", "dueAt", "2026-03-20T08:00:00Z")), token)
+                    .assertNoErrors().path("$.data.createTask.id");
+
+            Response response = graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("remindAt", "2026-03-19T08:00:00Z")), token)
+                    .assertNoErrors();
+
+            assertThat(response.<String>path("$.data.updateTask.dueAt")).startsWith("2026-03-20T08:00");
         }
     }
 

@@ -18,6 +18,8 @@
     <java.version>21</java.version>
     <lombok.version>1.18.42</lombok.version>
     <apache.maven.version>3.13.0</apache.maven.version>
+    <docker-compose-plugin.version>1.0.0</docker-compose-plugin.version>
+    <graphql-java-extended-scalars.version>24.0</graphql-java-extended-scalars.version>
   </properties>
 
   <dependencies>
@@ -41,6 +43,19 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-graphql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-batch-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.graphql-java</groupId>
+      <artifactId>graphql-java-extended-scalars</artifactId>
+      <version>${graphql-java-extended-scalars.version}</version>
     </dependency>
 
     <dependency>
@@ -131,20 +146,6 @@
               <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
-          <!--
-            Tests écrits à l'avance (TDD) pour chaque tâche du TODO.md : ils référencent du code
-            qui n'existe pas encore, donc ils sont exclus de la compilation.
-            Quand tu démarres une tâche, supprime sa ligne : ses tests passent au rouge, à toi de les faire passer au vert.
-          -->
-          <testExcludes>
-            <testExclude>**/task/**</testExclude>                              <!-- 3.1 GraphQL CRUD -->
-            <testExclude>**/graphql/**</testExclude>                           <!-- 3.1 durcissement GraphQL -->
-            <testExclude>**/schema/HabitSchemaIT.java</testExclude>            <!-- 4.1 Habit/HabitEntry -->
-            <testExclude>**/habit/StreakServiceTest.java</testExclude>         <!-- 4.2 StreakService -->
-            <testExclude>**/habit/HabitGraphQlIT.java</testExclude>            <!-- 4.3 GraphQL Habit -->
-            <testExclude>**/batch/**</testExclude>                             <!-- 5.1 job nocturne -->
-            <testExclude>**/scoring/**</testExclude>                           <!-- 6.1 scoring -->
-          </testExcludes>
         </configuration>
       </plugin>
       <!-- mvn test : tests unitaires (*Test), rapides, sans Docker -->

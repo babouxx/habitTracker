@@ -69,18 +69,19 @@ public class TestDatabase {
 
     // ---------- tâches ----------
 
-    public long insertTask(long userId, String title, Long recurrenceRuleId) {
+    public long insertTask(long userId, String title) {
         return jdbc.queryForObject(
-                "INSERT INTO task (user_id, title, recurrence_rule_id) VALUES (?, ?, ?) RETURNING id",
-                Long.class, userId, title, recurrenceRuleId);
+                "INSERT INTO task (user_id, title) VALUES (?, ?) RETURNING id",
+                Long.class, userId, title);
     }
 
-    public long insertOccurrence(long taskId, long userId, Long ruleId, LocalDate date, String status) {
+    /** Échéance à midi heure de Paris ce jour-là. */
+    public long insertTaskDue(long userId, String title, LocalDate date, String status) {
         return jdbc.queryForObject("""
-                        INSERT INTO task_occurrence (task_id, user_id, recurrence_rule_id, occurrence_date, status)
-                        VALUES (?, ?, ?, ?, ?::occurrence_status)
+                        INSERT INTO task (user_id, title, status, due_at)
+                        VALUES (?, ?, ?::task_status, (?::date + time '12:00') AT TIME ZONE 'Europe/Paris')
                         RETURNING id""",
-                Long.class, taskId, userId, ruleId, Date.valueOf(date), status);
+                Long.class, userId, title, status, Date.valueOf(date));
     }
 
     // ---------- habitudes ----------

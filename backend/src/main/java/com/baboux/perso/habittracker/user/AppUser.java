@@ -14,8 +14,7 @@ import lombok.NoArgsConstructor;
  * Compte utilisateur. Volontairement découplé de Spring Security (n'implémente pas UserDetails) :
  * l'authentification vérifie le hash puis émet un JWT dont le {@code sub} est l'id.
  *
- * <p>theme, timezone et created_at ont une valeur par défaut en base ; ils seront mappés quand
- * un écran Réglages en aura besoin.
+ * <p>theme et created_at ont une valeur par défaut en base ; ils seront mappés quand un besoin apparaîtra.
  */
 @Entity
 @Table(name = "app_user")
@@ -32,6 +31,10 @@ public class AppUser {
 
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+
+    /** Valeur par défaut portée par la base. */
+    @Column(nullable = false, insertable = false, updatable = false)
+    private String timezone;
 
     public AppUser(String email, String passwordHash) {
         this.email = email;

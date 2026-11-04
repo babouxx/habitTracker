@@ -1,4 +1,4 @@
-package com.baboux.perso.habittracker.task;
+package com.baboux.perso.habittracker.habit;
 
 import com.baboux.perso.habittracker.recurrence.RecurrenceRule;
 import jakarta.persistence.Column;
@@ -72,6 +72,36 @@ public class RecurrenceRuleEntity {
 
     @Column(name = "superseded_by_id")
     private Long supersededById;
+
+    /** Seule évolution autorisée : la version suivante, l'ancienne reste pour l'historique. */
+    void supersedeBy(RecurrenceRuleEntity next) {
+        supersededById = next.getId();
+    }
+
+    public static RecurrenceRuleEntity from(Long userId, RecurrenceRule rule) {
+        RecurrenceRuleEntity entity = new RecurrenceRuleEntity();
+        entity.userId = userId;
+        entity.type = switch (rule.type()) {
+            case DAILY -> StoredRecurrenceType.DAILY;
+            case WEEKLY -> StoredRecurrenceType.WEEKLY;
+            case MONTHLY_FIXED_DAY, MONTHLY_WEEKDAY -> StoredRecurrenceType.MONTHLY;
+            case CUSTOM -> StoredRecurrenceType.CUSTOM;
+        };
+        entity.intervalDays = rule.intervalDays();
+        if (rule.daysOfWeek() != null) {
+            entity.daysOfWeek = rule.daysOfWeek().stream()
+                    .map(day -> (short) day.getValue())
+                    .sorted()
+                    .toArray(Short[]::new);
+        }
+        entity.monthDay = rule.monthDay() == null ? null : rule.monthDay().shortValue();
+        entity.monthWeekOrdinal = rule.monthWeekOrdinal() == null ? null : rule.monthWeekOrdinal().shortValue();
+        entity.monthWeekDay = rule.monthWeekDay() == null ? null : (short) rule.monthWeekDay().getValue();
+        entity.startDate = rule.startDate();
+        entity.endDate = rule.endDate();
+        entity.occurrenceCount = rule.occurrenceCount();
+        return entity;
+    }
 
     public RecurrenceRule toDomain() {
         RecurrenceRule rule = switch (type) {

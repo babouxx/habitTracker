@@ -1,0 +1,87 @@
+enum RecurrenceType    { DAILY WEEKLY MONTHLY CUSTOM }
+enum HabitTrackingType { BINARY QUANTITATIVE SCALE }
+enum HabitEntryStatus  { DONE MISSED SKIPPED FROZEN }
+
+# BINARY : fait ou pas. AT_LEAST : atteindre targetValue. AT_MOST : ne pas dépasser targetValue. DURATION : targetValue minutes.
+enum HabitGoalType     { BINARY AT_LEAST AT_MOST DURATION }
+
+type RecurrenceRule {
+    type: RecurrenceType!
+    startDate: Date!
+    endDate: Date
+    intervalDays: Int
+    daysOfWeek: [Int!]              # ISO : lundi = 1 … dimanche = 7
+    monthDay: Int
+    monthWeekOrdinal: Int
+    monthWeekDay: Int
+}
+
+input RecurrenceInput {
+    type: RecurrenceType!
+    startDate: Date!
+    endDate: Date
+    intervalDays: Int
+    daysOfWeek: [Int!]
+    monthDay: Int
+    monthWeekOrdinal: Int
+    monthWeekDay: Int
+}
+
+type Habit {
+    id: ID!
+    name: String!
+    trackingType: HabitTrackingType!
+    goalType: HabitGoalType!
+    isActive: Boolean!
+    category: Category
+    recurrence: RecurrenceRule
+    timesPerWeek: Int              # null : suit recurrence ; sinon le streak se compte en semaines
+    doneThisWeek: Int!
+    targetValue: Float
+    unit: String
+    currentStreak: Int!
+    bestStreak: Int!
+    streakFreezeStock: Int!
+    entries(from: Date!, to: Date!): [HabitEntry!]!
+}
+
+type HabitEntry {
+    id: ID!
+    date: Date!
+    status: HabitEntryStatus!
+    value: Float
+    note: String
+}
+
+input CreateHabitInput {
+    name: String!
+    trackingType: HabitTrackingType    # déduit de goalType si absent
+    goalType: HabitGoalType            # absent → BINARY, ou AT_LEAST pour une habitude QUANTITATIVE
+    categoryId: ID
+    recurrence: RecurrenceInput        # absent → quotidienne à partir d'aujourd'hui
+    timesPerWeek: Int                  # exclusif avec recurrence
+    targetValue: Float
+    unit: String
+}
+
+input UpdateHabitInput {
+    name: String
+    categoryId: ID
+    isActive: Boolean
+    goalType: HabitGoalType
+    targetValue: Float
+    unit: String
+    recurrence: RecurrenceInput
+    timesPerWeek: Int
+}
+
+extend type Query {
+    habits: [Habit!]!
+    habit(id: ID!): Habit
+}
+
+extend type Mutation {
+    logHabitEntry(habitId: ID!, date: Date!, done: Boolean, value: Float, note: String): HabitEntry   # null = saisie du jour retirée
+    createHabit(input: CreateHabitInput!): Habit!
+    updateHabit(id: ID!, input: UpdateHabitInput!): Habit!
+}

@@ -1,13 +1,14 @@
-# Build stage
-FROM maven:3.9.2-eclipse-temurin-21 as builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /workspace
 COPY pom.xml ./
+RUN mvn -B -q dependency:go-offline
 COPY src ./src
-RUN mvn -q -DskipTests package
+RUN mvn -B -q -DskipTests package
 
-# Run stage
-FROM eclipse-temurin:21-jdk-jammy
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S app && adduser -S app -G app
+USER app
 WORKDIR /app
 COPY --from=builder /workspace/target/*.jar app.jar
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","/app/app.jar"]
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

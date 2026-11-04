@@ -19,7 +19,6 @@ import java.time.LocalDate;
 import java.util.Map;
 
 import static com.baboux.perso.habittracker.support.FixedClockConfig.TODAY;
-import static java.time.DayOfWeek.MONDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -29,15 +28,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * et ne ré-applique aucun effet (un gel n'est pas consommé deux fois, un streak n'est pas cassé deux fois).
  *
  * <p>Contrat : un bean {@code Job} nommé {@code nightlyMaintenanceJob}, "aujourd'hui" lu via le bean {@code Clock}
- * (ici figé à {@code FixedClockConfig.TODAY} = 2026-03-15, donc la veille = 2026-03-14),
- * {@code spring.batch.job.enabled=false}. Les tables de métadonnées Spring Batch doivent exister
- * (migration Flyway dédiée ou {@code spring.batch.jdbc.initialize-schema}).
+ * (ici figé à {@code FixedClockConfig.TODAY} = dimanche 2026-03-15, donc la veille = 2026-03-14).
  */
 @IntegrationTest
 class NightlyMaintenanceJobIT extends AbstractPostgresIT {
 
     private static final LocalDate YESTERDAY = TODAY.minusDays(1);
-    private static final LocalDate WINDOW_END = TODAY.plusDays(30);
 
     @Autowired
     JobOperator jobOperator;
@@ -52,36 +48,18 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     TestDatabase db;
     long userId;
 
-    long dailyTask;
-    long mondayTask;
-    long endedTask;
     long frozenHabit;
     long brokenHabit;
     long doneHabit;
     long newHabit;
+    LocalDate march1 = LocalDate.of(2026, 3, 1);
 
     @BeforeEach
     void seed() {
         db = new TestDatabase(jdbc);
         db.truncateAll();
         userId = db.insertUser("batch@test.dev");
-        LocalDate march1 = LocalDate.of(2026, 3, 1);
 
-        // --- tâches récurrentes ---
-        long dailyRule = db.insertDailyRule(userId, march1);
-        dailyTask = db.insertTask(userId, "Quotidienne", dailyRule);
-        db.insertOccurrence(dailyTask, userId, dailyRule, TODAY.minusDays(3), "SKIPPED");
-        db.insertOccurrence(dailyTask, userId, dailyRule, TODAY.minusDays(2), "PENDING"); // doit passer MISSED
-        db.insertOccurrence(dailyTask, userId, dailyRule, YESTERDAY, "DONE");
-        db.insertOccurrence(dailyTask, userId, dailyRule, TODAY.plusDays(2), "DONE");     // cochée en avance
-
-        long mondayRule = db.insertWeeklyRule(userId, march1, MONDAY);
-        mondayTask = db.insertTask(userId, "Le lundi", mondayRule);
-
-        long endedRule = db.insertDailyRuleEndingOn(userId, march1, LocalDate.of(2026, 3, 10));
-        endedTask = db.insertTask(userId, "Terminée", endedRule);
-
-        // --- habitudes DAILY binaires ---
         frozenHabit = db.insertBinaryHabit(userId, "Avec gel", db.insertDailyRule(userId, march1), 5, 5, 1, 5);
         brokenHabit = db.insertBinaryHabit(userId, "Sans gel", db.insertDailyRule(userId, march1), 4, 10, 0, 4);
         doneHabit = db.insertBinaryHabit(userId, "Faite hier", db.insertDailyRule(userId, march1), 3, 3, 0, 3);
@@ -96,22 +74,30 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         return execution;
     }
 
-    private int occurrencesOf(long taskId) {
-        return db.count("SELECT count(*) FROM task_occurrence WHERE task_id = ? AND occurrence_date BETWEEN ? AND ?",
-                taskId, Date.valueOf(TODAY), Date.valueOf(WINDOW_END));
-    }
-
-    private String occurrenceStatus(long taskId, LocalDate date) {
-        return jdbc.queryForObject("SELECT status::text FROM task_occurrence WHERE task_id = ? AND occurrence_date = ?",
-                String.class, taskId, Date.valueOf(date));
-    }
-
     private Map<String, Object> streakOf(long habitId) {
         return jdbc.queryForMap("SELECT current_streak, best_streak, streak_freeze_stock FROM habit WHERE id = ?", habitId);
     }
 
     private int entriesOf(long habitId, LocalDate date) {
         return db.count("SELECT count(*) FROM habit_entry WHERE habit_id = ? AND entry_date = ?", habitId, Date.valueOf(date));
+    }
+
+    private String entryOf(long habitId, LocalDate date) {
+        return jdbc.queryForObject("SELECT status::text || '/' || source::text FROM habit_entry WHERE habit_id = ? AND entry_date = ?",
+                String.class, habitId, Date.valueOf(date));
+    }
+
+    private long numericHabit(String goalType, String target) {
+        long habit = db.insertBinaryHabit(userId, goalType, db.insertDailyRule(userId, march1), 2, 2, 0, 2);
+        jdbc.update("UPDATE habit SET tracking_type = 'QUANTITATIVE', goal_type = ?, target_value = ?::numeric WHERE id = ?",
+                goalType, target, habit);
+        return habit;
+    }
+
+    private long weeklyHabit(int timesPerWeek) {
+        long habit = db.insertBinaryHabit(userId, "Sport", db.insertDailyRule(userId, march1), 0, 0, 0, 0);
+        jdbc.update("UPDATE habit SET times_per_week = ? WHERE id = ?", timesPerWeek, habit);
+        return habit;
     }
 
     // ------------------------------------------------------------------------------------------
@@ -121,19 +107,13 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     @Test
     void runningTwiceDuplicatesNothing() throws Exception {
         runJob();
-        int occurrencesAfterFirstRun = db.count("SELECT count(*) FROM task_occurrence");
         int entriesAfterFirstRun = db.count("SELECT count(*) FROM habit_entry");
         int scoresAfterFirstRun = db.count("SELECT count(*) FROM daily_score");
 
         runJob();
 
-        assertThat(db.count("SELECT count(*) FROM task_occurrence")).isEqualTo(occurrencesAfterFirstRun);
         assertThat(db.count("SELECT count(*) FROM habit_entry")).isEqualTo(entriesAfterFirstRun);
         assertThat(db.count("SELECT count(*) FROM daily_score")).isEqualTo(scoresAfterFirstRun);
-        assertThat(db.count("""
-                SELECT count(*) FROM (
-                  SELECT task_id, occurrence_date FROM task_occurrence GROUP BY task_id, occurrence_date HAVING count(*) > 1
-                ) duplicates""")).isZero();
     }
 
     @Test
@@ -149,53 +129,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Step occurrenceMaterializationStep
-    // ------------------------------------------------------------------------------------------
-
-    @Test
-    void materializesTheSlidingWindowTodayToTodayPlus30() throws Exception {
-        runJob();
-
-        assertThat(occurrencesOf(dailyTask)).as("31 jours de [J, J+30]").isEqualTo(31);
-        // lundis entre le 15/03 et le 14/04/2026 : 16, 23, 30 mars, 6 et 13 avril
-        assertThat(occurrencesOf(mondayTask)).isEqualTo(5);
-        assertThat(occurrencesOf(endedTask)).as("règle terminée le 10/03").isZero();
-        assertThat(db.count("SELECT count(*) FROM task_occurrence WHERE task_id = ? AND occurrence_date > ?",
-                dailyTask, Date.valueOf(WINDOW_END))).as("rien au-delà de J+30").isZero();
-    }
-
-    @Test
-    void materializationKeepsExistingRowsUntouched() throws Exception {
-        runJob();
-
-        assertThat(occurrenceStatus(dailyTask, TODAY.plusDays(2))).as("ON CONFLICT DO NOTHING").isEqualTo("DONE");
-        assertThat(occurrenceStatus(dailyTask, TODAY)).isEqualTo("PENDING");
-    }
-
-    @Test
-    void materializedRowsCarryUserAndRuleVersion() throws Exception {
-        runJob();
-
-        assertThat(db.count("SELECT count(*) FROM task_occurrence WHERE task_id = ? AND (user_id <> ? OR recurrence_rule_id IS NULL)",
-                mondayTask, userId)).isZero();
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Step missedOccurrenceClosingStep
-    // ------------------------------------------------------------------------------------------
-
-    @Test
-    void closesPastPendingOccurrencesAsMissedOnly() throws Exception {
-        runJob();
-
-        assertThat(occurrenceStatus(dailyTask, TODAY.minusDays(2))).isEqualTo("MISSED");
-        assertThat(occurrenceStatus(dailyTask, TODAY.minusDays(3))).as("SKIPPED reste SKIPPED").isEqualTo("SKIPPED");
-        assertThat(occurrenceStatus(dailyTask, YESTERDAY)).as("DONE reste DONE").isEqualTo("DONE");
-        assertThat(occurrenceStatus(dailyTask, TODAY)).as("aujourd'hui n'est pas encore passé").isEqualTo("PENDING");
-    }
-
-    // ------------------------------------------------------------------------------------------
-    // Step habitMissDetectionStep
+    // Clôture des habitudes quotidiennes
     // ------------------------------------------------------------------------------------------
 
     @Test
@@ -203,8 +137,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         runJob();
 
         assertThat(streakOf(frozenHabit)).containsEntry("current_streak", 5).containsEntry("streak_freeze_stock", 0);
-        assertThat(jdbc.queryForObject("SELECT status::text || '/' || source::text FROM habit_entry WHERE habit_id = ? AND entry_date = ?",
-                String.class, frozenHabit, Date.valueOf(YESTERDAY))).isEqualTo("FROZEN/SYSTEM_FREEZE");
+        assertThat(entryOf(frozenHabit, YESTERDAY)).isEqualTo("FROZEN/SYSTEM_FREEZE");
     }
 
     @Test
@@ -212,8 +145,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         runJob();
 
         assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 0).containsEntry("best_streak", 10);
-        assertThat(jdbc.queryForObject("SELECT status::text || '/' || source::text FROM habit_entry WHERE habit_id = ? AND entry_date = ?",
-                String.class, brokenHabit, Date.valueOf(YESTERDAY))).isEqualTo("MISSED/SYSTEM_MISSED");
+        assertThat(entryOf(brokenHabit, YESTERDAY)).isEqualTo("MISSED/SYSTEM_MISSED");
     }
 
     @Test
@@ -239,6 +171,73 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
 
         assertThat(entriesOf(brokenHabit, YESTERDAY)).isZero();
         assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 4);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Objectifs chiffrés
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    void limitWithoutEntryCountsAsASuccess() throws Exception {
+        long limit = numericHabit("AT_MOST", "3");
+
+        runJob();
+        runJob();
+
+        assertThat(streakOf(limit)).as("une seule fois, malgré deux passages").containsEntry("current_streak", 3);
+        assertThat(entryOf(limit, YESTERDAY)).startsWith("DONE/");
+    }
+
+    @Test
+    void targetWithoutEntryIsMissed() throws Exception {
+        long target = numericHabit("AT_LEAST", "10");
+
+        runJob();
+
+        assertThat(streakOf(target)).containsEntry("current_streak", 0);
+        assertThat(entryOf(target, YESTERDAY)).isEqualTo("MISSED/SYSTEM_MISSED");
+    }
+
+    @Test
+    void valueBelowTheTargetClosesAsMissedOnce() throws Exception {
+        long target = numericHabit("AT_LEAST", "10");
+        db.insertHabitEntry(target, userId, YESTERDAY.minusDays(1), "DONE");
+        db.insertHabitEntry(target, userId, YESTERDAY, "MISSED");
+
+        runJob();
+        runJob();
+
+        assertThat(streakOf(target)).as("recalculé depuis l'historique : DONE puis MISSED")
+                .containsEntry("current_streak", 0).containsEntry("best_streak", 1);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // N fois par semaine (2026-03-15 est un dimanche, la semaine du 2 au 8 est terminée)
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    void completedWeekCountsOnceInTheStreak() throws Exception {
+        long sport = weeklyHabit(2);
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 2), "DONE");
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 5), "DONE");
+
+        runJob();
+        runJob();
+
+        assertThat(streakOf(sport)).containsEntry("current_streak", 1).containsEntry("best_streak", 1);
+    }
+
+    @Test
+    void failedWeekBreaksTheStreakInWeeks() throws Exception {
+        long sport = weeklyHabit(2);
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 2), "DONE");
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 3), "DONE");
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 10), "DONE");   // 1 seule fois sur 2, semaine en cours
+
+        runJob();
+
+        assertThat(streakOf(sport)).as("la semaine en cours n'est pas encore ratée").containsEntry("current_streak", 1);
+        assertThat(entriesOf(sport, YESTERDAY)).as("aucune ligne système pour une habitude hebdomadaire").isZero();
     }
 
     // ------------------------------------------------------------------------------------------

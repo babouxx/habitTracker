@@ -1,0 +1,15 @@
+type Category { id: ID!  name: String!  color: String! }
+type Tag      { id: ID!  name: String!  color: String! }
+
+input CreateCategoryInput { name: String!  color: String! }
+input CreateTagInput      { name: String!  color: String! }
+
+extend type Query {
+    categories: [Category!]!
+    tags: [Tag!]!
+}
+
+extend type Mutation {
+    createCategory(input: CreateCategoryInput!): Category!
+    createTag(input: CreateTagInput!): Tag!
+}

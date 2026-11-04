@@ -8,7 +8,7 @@ import java.util.Set;
 
 /**
  * Règle de récurrence immuable, sans aucune dépendance Spring/JPA (la persistance est gérée à part,
- * cf. {@code task.RecurrenceRuleEntity}). Une règle invalide est refusée dès sa construction :
+ * cf. {@code habit.RecurrenceRuleEntity}). Une règle invalide est refusée dès sa construction :
  * le moteur n'a jamais à "tolérer" une règle incohérente.
  *
  * <p>Seuls les champs propres au {@link #type()} sont renseignés, les autres valent {@code null}.
