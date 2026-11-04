@@ -1,0 +1,3 @@
+# Executes dans des conteneurs Linux : un CRLF y casserait le shell et cron.
+*.sh text eol=lf
+infra/postgres-backup/crontab text eol=lf
