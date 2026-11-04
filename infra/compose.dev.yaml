@@ -1,0 +1,14 @@
+services:
+  db:
+    ports:
+      - "5432:5432"
+
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: dev   # GraphiQL et introspection
+    ports:
+      - "8080:8080"
+
+  mobile-web:
+    ports:
+      - "8081:80"

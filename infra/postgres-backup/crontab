@@ -1,0 +1,2 @@
+# 03:00, après le job Batch de 02:30 : la sauvegarde contient le score de la veille.
+0 3 * * * /usr/local/bin/backup.sh

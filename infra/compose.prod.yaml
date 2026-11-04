@@ -1,0 +1,9 @@
+# Aucun port sur Internet : tout est lié à l'adresse Tailscale du serveur (plan §8). La base n'est jamais publiée.
+services:
+  backend:
+    ports:
+      - "${BIND_ADDRESS:?}:8080:8080"
+
+  mobile-web:
+    ports:
+      - "${BIND_ADDRESS:?}:8081:80"
