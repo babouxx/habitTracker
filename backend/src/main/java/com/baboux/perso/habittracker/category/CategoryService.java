@@ -1,9 +1,12 @@
 package com.baboux.perso.habittracker.category;
 
 import com.baboux.perso.habittracker.common.InvalidInputException;
+import com.baboux.perso.habittracker.common.NotFoundException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +46,12 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final TagRepository tagRepository;
+    private final JdbcTemplate jdbc;
 
-    public CategoryService(CategoryRepository categoryRepository, TagRepository tagRepository) {
+    public CategoryService(CategoryRepository categoryRepository, TagRepository tagRepository, JdbcTemplate jdbc) {
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -104,5 +109,44 @@ public class CategoryService {
         return categoryRepository.findAllById(ids).stream()
                 .map(CategoryView::of)
                 .collect(Collectors.toMap(CategoryView::id, Function.identity()));
+    }
+
+    /** Les tâches et habitudes de la catégorie sont détachées par la clé étrangère (ON DELETE SET NULL). */
+    @Transactional
+    public void deleteCategory(Long userId, Long id) {
+        categoryRepository.delete(categoryRepository.findByIdAndUserId(id, userId).orElseThrow(NotFoundException::new));
+    }
+
+    /** Le tag est retiré de ses tâches par la clé étrangère de task_tag (ON DELETE CASCADE). */
+    @Transactional
+    public void deleteTag(Long userId, Long id) {
+        tagRepository.delete(tagRepository.findByIdAndUserId(id, userId).orElseThrow(NotFoundException::new));
+    }
+
+    /** Tâches non supprimées et habitudes, archivées comprises ; les ids absents du résultat valent 0. */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> categoryUsage(Collection<Long> ids) {
+        return counts("""
+                SELECT category_id AS id, count(*) AS n FROM (
+                    SELECT category_id FROM task WHERE archived_at IS NULL
+                    UNION ALL
+                    SELECT category_id FROM habit
+                ) used WHERE category_id IN (:ids) GROUP BY category_id""", ids);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> tagUsage(Collection<Long> ids) {
+        return counts("""
+                SELECT tt.tag_id AS id, count(*) AS n FROM task_tag tt
+                JOIN task t ON t.id = tt.task_id AND t.archived_at IS NULL
+                WHERE tt.tag_id IN (:ids) GROUP BY tt.tag_id""", ids);
+    }
+
+    private Map<Long, Integer> counts(String sql, Collection<Long> ids) {
+        Map<Long, Integer> result = new HashMap<>();
+        ids.forEach(id -> result.put(id, 0));
+        new NamedParameterJdbcTemplate(jdbc).query(sql, Map.of("ids", ids),
+                rs -> { result.put(rs.getLong("id"), rs.getInt("n")); });
+        return result;
     }
 }

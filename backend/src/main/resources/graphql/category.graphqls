@@ -1,5 +1,5 @@
-type Category { id: ID!  name: String!  color: String! }
-type Tag      { id: ID!  name: String!  color: String! }
+type Category { id: ID!  name: String!  color: String!  usageCount: Int! }
+type Tag      { id: ID!  name: String!  color: String!  usageCount: Int! }
 
 input CreateCategoryInput { name: String!  color: String! }
 input CreateTagInput      { name: String!  color: String! }
@@ -12,4 +12,6 @@ extend type Query {
 extend type Mutation {
     createCategory(input: CreateCategoryInput!): Category!
     createTag(input: CreateTagInput!): Tag!
+    deleteCategory(id: ID!): Boolean!
+    deleteTag(id: ID!): Boolean!
 }

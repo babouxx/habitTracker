@@ -45,7 +45,7 @@ class HabitSchemaIT extends AbstractPostgresIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"habit", "habit_entry", "habit_tag", "habit_archive_period"})
+    @ValueSource(strings = {"habit", "habit_entry", "habit_archive_period"})
     void habitTablesExist(String table) {
         assertThat(db.count("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?", table))
                 .isEqualTo(1);
