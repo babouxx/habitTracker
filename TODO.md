@@ -73,9 +73,6 @@ Planning auto (`Goal`→`ScheduleSlot`), drag & drop, push serveur, Caddy si acc
 - Super productivity => https://super-productivity.com/
     - super inspiration a prendre
 
-- Construction faite
-    - suppr le dossier mobile-habitracker et tout mettre directement dans mobile
-
 - Il faut separer 2 choses
     - habitudes => taches repetitive possible de manquer (ce sont eux qui vont avoir tous le systeme de gel de streak etc...)
-    - taches => Af faire 1 fois non manquable (repoussable)
+    - taches => Af faire 1 fois non manquable ne disparait pas tant que pas réglée

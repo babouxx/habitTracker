@@ -1,6 +1,6 @@
 # Plan de développement – Habit Tracker v2
 
-2026-09-18 · Synthèse Claude, à partir de 7 propositions déléguées (architecture globale, backend GraphQL/Batch, schéma PostgreSQL, client Expo, sécurité, infra Docker/CI, stratégie de tests) et du [Cahier des charges – Habit Tracker.md](./Cahier%20des%20charges%20%E2%80%93%20Habit%20Tracker.md).
+2026-09-18 · Synthèse Claude, à partir de 7 propositions déléguées (architecture globale, backend GraphQL/Batch, schéma PostgreSQL, client Expo, sécurité, infra Docker/CI, stratégie de tests) et du [Cahier des charges – Habit Tracker.md](./docs/Cahier%20des%20charges%20%E2%80%93%20Habit%20Tracker.md).
 
 ## 0. Méthode
 

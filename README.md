@@ -3,7 +3,7 @@
 Application personnelle de gestion de tâches + suivi d'habitudes + planning intelligent, self-hosted, à but pédagogique.
 
 La v2 couvre le périmètre V1 du plan. Documents de référence :
-1. [`Cahier des charges – Habit Tracker.md`](./Cahier%20des%20charges%20%E2%80%93%20Habit%20Tracker.md) : besoins.
+1. [`Cahier des charges – Habit Tracker.md`](./docs/Cahier%20des%20charges%20%E2%80%93%20Habit%20Tracker.md) : besoins.
 2. [`Plan de développement – Habit Tracker v2.md`](./Plan%20de%20d%C3%A9veloppement%20%E2%80%93%20Habit%20Tracker%20v2.md) : architecture et arbitrages.
 3. [`TODO.md`](./TODO.md) : feuille de route.
 
