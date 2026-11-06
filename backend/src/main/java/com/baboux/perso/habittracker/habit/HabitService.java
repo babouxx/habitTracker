@@ -22,7 +22,6 @@ import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -174,8 +173,12 @@ public class HabitService {
     }
 
     public boolean isDueOn(Habit habit, LocalDate date) {
-        return habit.isActive()
-                && habit.getRecurrenceRule() != null
+        return habit.isActive() && occursByRule(habit, date);
+    }
+
+    /** La règle seule, sans l'état actif : le rejeu d'un streak doit juger le passé d'une habitude désactivée. */
+    public boolean occursByRule(Habit habit, LocalDate date) {
+        return habit.getRecurrenceRule() != null
                 && recurrenceEngine.occursOn(habit.getRecurrenceRule().toDomain(), date);
     }
 
@@ -289,8 +292,7 @@ public class HabitService {
 
     /**
      * Le streak est recalculé depuis l'historique à chaque saisie, sous verrou : c'est le seul chemin qui reste
-     * juste quand on recoche le même jour, qu'on décoche ou qu'on corrige un jour passé. StreakServiceTest garantit
-     * que ce recalcul et la mise à jour incrémentale du batch donnent le même résultat.
+     * juste quand on recoche le même jour, qu'on décoche ou qu'on corrige un jour passé. Le batch emprunte le même chemin.
      *
      * @return l'entrée écrite, ou {@code null} quand la saisie du jour est retirée
      */
@@ -322,62 +324,14 @@ public class HabitService {
         return HabitEntryView.of(saved);
     }
 
-    /** Idempotent : le batch peut l'appeler autant de fois qu'il veut. */
+    /** Idempotent : le batch peut l'appeler autant de fois qu'il veut. Toujours rejoué depuis l'historique. */
     public void refreshStreak(Habit habit, LocalDate today) {
-        if (habit.tracksStreak()) {
-            List<HabitEntry> entries = entryRepository.findByHabitIdOrderByEntryDate(habit.getId());
-            List<DayOutcome> outcomes = habit.isWeekly() ? weeklyOutcomes(habit, entries, today) : dailyOutcomes(habit, entries, today);
-            habit.applyStreak(streakService.recomputeFromHistory(outcomes));
-        }
-    }
-
-    /**
-     * Rejoue l'historique à partir de la première saisie. Aujourd'hui ne compte que s'il est réussi : la journée
-     * est encore ouverte. Un jour passé sans ligne est manqué, sauf pour une limite à ne pas dépasser. SKIPPED est neutre.
-     */
-    private List<DayOutcome> dailyOutcomes(Habit habit, List<HabitEntry> entries, LocalDate today) {
-        List<DayOutcome> outcomes = new ArrayList<>();
-        if (entries.isEmpty()) {
-            return outcomes;
-        }
-        Map<LocalDate, HabitEntryStatus> statusByDate = entries.stream()
+        Map<LocalDate, HabitEntryStatus> statuses = entryRepository.findByHabitIdOrderByEntryDate(habit.getId()).stream()
                 .collect(Collectors.toMap(HabitEntry::getEntryDate, HabitEntry::getStatus));
-        for (LocalDate day = entries.getFirst().getEntryDate(); !day.isAfter(today); day = day.plusDays(1)) {
-            HabitEntryStatus status = statusByDate.get(day);
-            boolean closed = day.isBefore(today);
-            if (status == HabitEntryStatus.DONE || (status == null && closed && habit.passesWithoutEntry())) {
-                outcomes.add(DayOutcome.DONE);
-            } else if (closed && status != HabitEntryStatus.SKIPPED) {
-                outcomes.add(DayOutcome.MISSED);
-            }
-        }
-        return outcomes;
-    }
-
-    /**
-     * Une semaine (lundi à dimanche) compte comme une unité de streak. La semaine en cours ne compte que si elle
-     * a déjà atteint l'objectif ; elle ne peut être ratée qu'une fois terminée.
-     */
-    private List<DayOutcome> weeklyOutcomes(Habit habit, List<HabitEntry> entries, LocalDate today) {
-        List<DayOutcome> outcomes = new ArrayList<>();
-        if (entries.isEmpty()) {
-            return outcomes;
-        }
-        LocalDate currentWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        LocalDate firstWeek = entries.getFirst().getEntryDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        for (LocalDate week = firstWeek; !week.isAfter(currentWeek); week = week.plusWeeks(1)) {
-            LocalDate start = week;
-            long done = entries.stream()
-                    .filter(entry -> entry.getStatus() == HabitEntryStatus.DONE)
-                    .filter(entry -> !entry.getEntryDate().isBefore(start) && entry.getEntryDate().isBefore(start.plusWeeks(1)))
-                    .count();
-            if (done >= habit.getTimesPerWeek()) {
-                outcomes.add(DayOutcome.DONE);
-            } else if (week.isBefore(currentWeek)) {
-                outcomes.add(DayOutcome.MISSED);
-            }
-        }
-        return outcomes;
+        List<DayOutcome> outcomes = StreakReplay.outcomes(new StreakReplay.Input(today, statuses,
+                date -> occursByRule(habit, date), date -> false, habit.passesWithoutEntry(),
+                habit.getTimesPerWeek() == null ? null : habit.getTimesPerWeek().intValue()));
+        habit.applyStreak(streakService.recomputeFromHistory(outcomes));
     }
 
     private Habit owned(Long userId, Long habitId) {

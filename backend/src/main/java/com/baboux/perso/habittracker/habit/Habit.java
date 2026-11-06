@@ -101,11 +101,6 @@ public class Habit {
         return timesPerWeek != null;
     }
 
-    /** Le streak se compte en jours pour une habitude quotidienne, en semaines pour N fois par semaine. */
-    public boolean tracksStreak() {
-        return isWeekly() || (recurrenceRule != null && recurrenceRule.getType() == StoredRecurrenceType.DAILY);
-    }
-
     /** Une limite à ne pas dépasser est tenue tant que rien ne dit le contraire. */
     public boolean passesWithoutEntry() {
         return goalType == HabitGoalType.AT_MOST;

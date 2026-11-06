@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.sql.Date;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -64,6 +65,12 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         brokenHabit = db.insertBinaryHabit(userId, "Sans gel", db.insertDailyRule(userId, march1), 4, 10, 0, 4);
         doneHabit = db.insertBinaryHabit(userId, "Faite hier", db.insertDailyRule(userId, march1), 3, 3, 0, 3);
         db.insertHabitEntry(doneHabit, userId, YESTERDAY, "DONE");
+        for (int day = 8; day <= 13; day++) {   // six jours de suite : un gel gagné, puis le 14 manqué
+            db.insertHabitEntry(frozenHabit, userId, LocalDate.of(2026, 3, day), "DONE");
+        }
+        for (int day = 1; day <= 4; day++) {    // quatre jours puis plus rien : record de 4, streak cassé
+            db.insertHabitEntry(brokenHabit, userId, LocalDate.of(2026, 3, day), "DONE");
+        }
         newHabit = db.insertBinaryHabit(userId, "Créée aujourd'hui", db.insertDailyRule(userId, TODAY), 0, 0, 0, 0);
     }
 
@@ -100,6 +107,10 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         return habit;
     }
 
+    private long chosenDaysHabit(DayOfWeek... days) {
+        return db.insertBinaryHabit(userId, "Jours choisis", db.insertWeeklyRule(userId, march1, days), 0, 0, 0, 0);
+    }
+
     // ------------------------------------------------------------------------------------------
     // Idempotence (critère "Fait quand")
     // ------------------------------------------------------------------------------------------
@@ -122,8 +133,8 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         runJob();
 
         assertThat(streakOf(frozenHabit)).as("un seul gel consommé, pas deux")
-                .containsEntry("current_streak", 5).containsEntry("streak_freeze_stock", 0);
-        assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 0).containsEntry("best_streak", 10);
+                .containsEntry("current_streak", 6).containsEntry("streak_freeze_stock", 0);
+        assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 0).containsEntry("best_streak", 4);
         assertThat(entriesOf(frozenHabit, YESTERDAY)).isEqualTo(1);
         assertThat(entriesOf(brokenHabit, YESTERDAY)).isEqualTo(1);
     }
@@ -136,7 +147,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     void missedDayWithFreezeInStockConsumesAFreeze() throws Exception {
         runJob();
 
-        assertThat(streakOf(frozenHabit)).containsEntry("current_streak", 5).containsEntry("streak_freeze_stock", 0);
+        assertThat(streakOf(frozenHabit)).containsEntry("current_streak", 6).containsEntry("streak_freeze_stock", 0);
         assertThat(entryOf(frozenHabit, YESTERDAY)).isEqualTo("FROZEN/SYSTEM_FREEZE");
     }
 
@@ -144,7 +155,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     void missedDayWithoutFreezeBreaksTheStreakButKeepsTheRecord() throws Exception {
         runJob();
 
-        assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 0).containsEntry("best_streak", 10);
+        assertThat(streakOf(brokenHabit)).containsEntry("current_streak", 0).containsEntry("best_streak", 4);
         assertThat(entryOf(brokenHabit, YESTERDAY)).isEqualTo("MISSED/SYSTEM_MISSED");
     }
 
@@ -152,7 +163,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     void habitDoneYesterdayIsLeftAlone() throws Exception {
         runJob();
 
-        assertThat(streakOf(doneHabit)).containsEntry("current_streak", 3);
+        assertThat(streakOf(doneHabit)).containsEntry("current_streak", 1);
         assertThat(entriesOf(doneHabit, YESTERDAY)).isEqualTo(1);
     }
 
@@ -184,7 +195,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         runJob();
         runJob();
 
-        assertThat(streakOf(limit)).as("une seule fois, malgré deux passages").containsEntry("current_streak", 3);
+        assertThat(streakOf(limit)).as("une seule fois, malgré deux passages").containsEntry("current_streak", 1);
         assertThat(entryOf(limit, YESTERDAY)).startsWith("DONE/");
     }
 
@@ -216,7 +227,7 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     // ------------------------------------------------------------------------------------------
 
     @Test
-    void completedWeekCountsOnceInTheStreak() throws Exception {
+    void everyDoneDayOfAWeeklyHabitCounts() throws Exception {
         long sport = weeklyHabit(2);
         db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 2), "DONE");
         db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 5), "DONE");
@@ -224,20 +235,80 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
         runJob();
         runJob();
 
-        assertThat(streakOf(sport)).containsEntry("current_streak", 1).containsEntry("best_streak", 1);
+        assertThat(streakOf(sport)).containsEntry("current_streak", 2).containsEntry("best_streak", 2);
     }
 
     @Test
-    void failedWeekBreaksTheStreakInWeeks() throws Exception {
+    void aFailedWeekCostsOneFreezeOrResets() throws Exception {
         long sport = weeklyHabit(2);
-        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 2), "DONE");
-        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 3), "DONE");
-        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 10), "DONE");   // 1 seule fois sur 2, semaine en cours
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 2), "DONE");   // 1 seule fois sur 2 : semaine ratée
+        db.insertHabitEntry(sport, userId, LocalDate.of(2026, 3, 10), "DONE");  // semaine en cours : compte déjà pour 1
+        long stalled = weeklyHabit(2);
+        db.insertHabitEntry(stalled, userId, LocalDate.of(2026, 3, 2), "DONE");
 
         runJob();
 
-        assertThat(streakOf(sport)).as("la semaine en cours n'est pas encore ratée").containsEntry("current_streak", 1);
+        assertThat(streakOf(sport)).containsEntry("current_streak", 1).containsEntry("best_streak", 1);
+        assertThat(streakOf(stalled)).containsEntry("current_streak", 0).containsEntry("best_streak", 1);
         assertThat(entriesOf(sport, YESTERDAY)).as("aucune ligne système pour une habitude hebdomadaire").isZero();
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Jours choisis
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    void habitOnChosenDaysGetsAStreak() throws Exception {
+        long gym = chosenDaysHabit(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY);
+        db.insertHabitEntry(gym, userId, LocalDate.of(2026, 3, 9), "DONE");
+        db.insertHabitEntry(gym, userId, LocalDate.of(2026, 3, 11), "DONE");
+        db.insertHabitEntry(gym, userId, LocalDate.of(2026, 3, 13), "DONE");
+
+        runJob();
+
+        assertThat(streakOf(gym)).containsEntry("current_streak", 3).containsEntry("best_streak", 3);
+    }
+
+    @Test
+    void missedChosenDayWritesAMissedLine() throws Exception {
+        long saturdays = chosenDaysHabit(DayOfWeek.SATURDAY);
+        db.insertHabitEntry(saturdays, userId, LocalDate.of(2026, 3, 7), "DONE");
+
+        runJob();
+
+        assertThat(entryOf(saturdays, YESTERDAY)).isEqualTo("MISSED/SYSTEM_MISSED");
+        assertThat(streakOf(saturdays)).containsEntry("current_streak", 0).containsEntry("best_streak", 1);
+    }
+
+    @Test
+    void missedChosenDayWithAFreezeWritesAFrozenLine() throws Exception {
+        long sixDays = chosenDaysHabit(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY);
+        for (LocalDate day = LocalDate.of(2026, 3, 2); day.isBefore(YESTERDAY); day = day.plusDays(1)) {
+            if (day.getDayOfWeek() != DayOfWeek.SUNDAY) {
+                db.insertHabitEntry(sixDays, userId, day, "DONE");   // six jours réussis gagnent un gel
+            }
+        }
+
+        jdbc.update("UPDATE habit SET streak_freeze_stock = 1 WHERE id = ?", sixDays);   // le stock tel que la veille l'a laissé
+
+        runJob();
+
+        assertThat(entryOf(sixDays, YESTERDAY)).isEqualTo("FROZEN/SYSTEM_FREEZE");
+        assertThat(streakOf(sixDays)).containsEntry("current_streak", 11).containsEntry("streak_freeze_stock", 0);
+    }
+
+    @Test
+    void rerunningTheJobKeepsTheSameStreak() throws Exception {
+        long saturdays = chosenDaysHabit(DayOfWeek.SATURDAY);
+        db.insertHabitEntry(saturdays, userId, LocalDate.of(2026, 3, 7), "DONE");
+
+        runJob();
+        Map<String, Object> afterFirstRun = streakOf(saturdays);
+        runJob();
+
+        assertThat(streakOf(saturdays)).isEqualTo(afterFirstRun);
+        assertThat(streakOf(frozenHabit)).containsEntry("current_streak", 6).containsEntry("streak_freeze_stock", 0);
     }
 
     // ------------------------------------------------------------------------------------------
