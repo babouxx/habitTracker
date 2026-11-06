@@ -20,15 +20,14 @@ L'application web est sur http://localhost:8081. Déploiement et sauvegarde : [`
 - `backend/` : Spring Boot 4, Java 21, GraphQL, Spring Batch, PostgreSQL 17.
 - `mobile/` : client unique Expo pour iOS, Android et web, voir [`mobile/README.md`](./mobile/README.md).
 - `infra/` : Docker Compose et sauvegarde.
-- `frontend-angular/`, `docker-compose.yml` à la racine : reliquats de la v1, non maintenus.
+- `docker-compose.yml` à la racine : reliquat de la v1, non maintenu.
 
 ---
 
 ## v1 (legacy, encore fonctionnelle en l'état)
 
 - `backend/` : Spring Boot + PostgreSQL
-- `frontend-angular/` : application Angular
-- `docker-compose.yml` : service PostgreSQL, backend, frontend et mobile
+- `docker-compose.yml` : service PostgreSQL et backend
 
 ## Prérequis
 
@@ -48,13 +47,10 @@ docker compose up --build
 Cela démarre :
 - PostgreSQL
 - le backend Spring Boot
-- le frontend Angular
-- le service mobile (si présent)
 
 ## Accès
 
 - API backend : http://localhost:8080/api
-- Frontend Angular : http://localhost:4200
 
 ## Lancement local sans Docker
 
@@ -63,14 +59,6 @@ Cela démarre :
 ```bash
 cd backend
 mvn spring-boot:run
-```
-
-### Frontend
-
-```bash
-cd frontend-angular
-npm install
-npm run start
 ```
 
 ## Base de données

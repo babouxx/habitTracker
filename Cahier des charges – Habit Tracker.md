@@ -232,7 +232,6 @@ Ce modèle est indicatif : à affiner lors de la conception technique détaillé
 - Notifications push mobile : confirmer l'usage d'Expo Notifications.
 - Stockage des occurrences récurrentes : génération à la volée vs matérialisation en base.
 - Cache (Redis) si les calculs de score/heatmap deviennent coûteux.
-- **Client web (ordinateur) :** stratégie à trancher — garder/reprendre le frontend Angular existant (section 13.2) comme client web, migrer vers React Native Web pour mutualiser le code avec le mobile, ou construire une PWA responsive à partir de la même base Expo.
 
 ### 9.3 Environnements
 
@@ -293,7 +292,7 @@ Ce modèle est indicatif : à affiner lors de la conception technique détaillé
 
 ## 13. État de l'existant (base de code actuelle)
 
-Un backend Spring Boot et un frontend Angular existent déjà et couvrent une partie du périmètre décrit ci-dessus. Point ouvert : possibilité d'écraser l'existant si repartir plus proprement s'avère préférable une fois le périmètr e final arrêté.
+Un backend Spring Boot existe déjà et couvre une partie du périmètre décrit ci-dessus. Point ouvert : possibilité d'écraser l'existant si repartir plus proprement s'avère préférable une fois le périmètr e final arrêté.
 
 ### 13.1 Backend — API REST (Spring Boot), fonctionnel
 
@@ -312,13 +311,7 @@ Un backend Spring Boot et un frontend Angular existent déjà et couvrent une pa
 
 Dette technique connue : pas de couche DTO/validation, pas d'authentification, CORS ouvert à tous — à trancher (cf. section 9.2 et 12).
 
-### 13.2 Frontend — Angular, 3 routes
-
-- **Ma journée** (`/today`) : occurrences + tâches du jour (coche/décoche), score du jour affiché en %. Pas de filtre par liste, pas d'édition/suppression depuis cette vue.
-- **Explorer** (`/explore`) : tâches importantes / planifiées-en retard / toutes, en lecture seule (aucune interaction).
-- **Créer** (`/create`) : création de liste et de tâche (5 des 6 types de récurrence exposés dans le formulaire, MONTHLY\_WEEKDAY absent), case favori.
-
-### 13.3 Écarts identifiés entre code, spec et README
+### 13.2 Écarts identifiés entre code, spec et README
 
 | Écart | État |
 | --- | --- |

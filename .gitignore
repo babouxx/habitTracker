@@ -1,8 +1,7 @@
-# Created by https://www.toptal.com/developers/gitignore/api/java,maven,angular
-# Edit at https://www.toptal.com/developers/gitignore?templates=java,maven,angular
+# Created by https://www.toptal.com/developers/gitignore/api/java,maven
+# Edit at https://www.toptal.com/developers/gitignore?templates=java,maven
 
-### Angular ###
-## Angular ##
+### Node ###
 # compiled output
 dist/
 tmp/
@@ -26,7 +25,6 @@ libpeerconnection.log/
 npm-debug.log
 testem.log
 typings/
-.angular/
 
 # e2e
 e2e/*.js
@@ -80,7 +78,7 @@ buildNumber.properties
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
 
-# End of https://www.toptal.com/developers/gitignore/api/java,maven,angular
+# End of https://www.toptal.com/developers/gitignore/api/java,maven
 
 ### Secrets ###
 .env

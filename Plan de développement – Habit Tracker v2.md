@@ -12,7 +12,7 @@ Ce plan a été construit en déléguant la conception détaillée de chaque sou
 
 | Sujet | Décision |
 |---|---|
-| Frontend | **Un seul client** : React Native + Expo, build Web activé, pour couvrir desktop/tablette/mobile depuis une seule codebase. Pas de frontend Angular séparé. |
+| Frontend | **Un seul client** : React Native + Expo, build Web activé, pour couvrir desktop/tablette/mobile depuis une seule codebase. Pas de frontend séparé. |
 | Occurrences récurrentes | **Hybride** : job Spring Batch nocturne matérialise une fenêtre glissante (J+30), calcul à la volée au-delà / avant le premier passage du job. |
 | Portée du code | **Nouveau monorepo**, backend v1 actuel remplacé (réutilisé seulement comme référence ponctuelle, ex. `Recurrence.occursOn`). |
 | API | **GraphQL** (remplace le REST v1) — choix pédagogique assumé. |
