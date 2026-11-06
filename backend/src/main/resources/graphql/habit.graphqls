@@ -32,7 +32,7 @@ type Habit {
     name: String!
     trackingType: HabitTrackingType!
     goalType: HabitGoalType!
-    isActive: Boolean!
+    archived: Boolean!
     category: Category
     recurrence: RecurrenceRule
     timesPerWeek: Int              # null : suit recurrence ; sinon le streak se compte en semaines
@@ -67,7 +67,6 @@ input CreateHabitInput {
 input UpdateHabitInput {
     name: String
     categoryId: ID
-    isActive: Boolean
     goalType: HabitGoalType
     targetValue: Float
     unit: String
@@ -76,7 +75,8 @@ input UpdateHabitInput {
 }
 
 extend type Query {
-    habits: [Habit!]!
+    habits(archived: Boolean = false): [Habit!]!
+    archivedHabitByName(name: String!): Habit   # insensible à la casse et aux espaces en trop ; la plus récemment archivée
     habit(id: ID!): Habit
 }
 
@@ -84,4 +84,6 @@ extend type Mutation {
     logHabitEntry(habitId: ID!, date: Date!, done: Boolean, value: Float, note: String): HabitEntry   # null = saisie du jour retirée
     createHabit(input: CreateHabitInput!): Habit!
     updateHabit(id: ID!, input: UpdateHabitInput!): Habit!
+    archiveHabit(id: ID!): Habit!
+    restoreHabit(id: ID!): Habit!
 }

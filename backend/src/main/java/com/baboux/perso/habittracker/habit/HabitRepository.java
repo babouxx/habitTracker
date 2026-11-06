@@ -23,6 +23,16 @@ public interface HabitRepository extends JpaRepository<Habit, Long> {
     Optional<Habit> findForUpdate(Long id, Long userId);
 
     /** Tous utilisateurs confondus, pour la détection nocturne des jours manqués. */
-    @Query("select h from Habit h join fetch h.recurrenceRule where h.active = true")
+    @Query("""
+            select h from Habit h join fetch h.recurrenceRule
+            where not exists (select 1 from HabitArchivePeriod p where p.habitId = h.id and p.restoredOn is null)""")
     List<Habit> findAllActiveWithRule();
+
+    /** La plus récemment archivée d'abord. */
+    @Query("""
+            select h from Habit h left join fetch h.recurrenceRule left join fetch h.category
+            join HabitArchivePeriod p on p.habitId = h.id
+            where h.userId = :userId and p.restoredOn is null
+            order by p.archivedOn desc, p.id desc""")
+    List<Habit> findArchivedForUser(Long userId);
 }

@@ -175,8 +175,8 @@ class NightlyMaintenanceJobIT extends AbstractPostgresIT {
     }
 
     @Test
-    void inactiveHabitIsNotMissed() throws Exception {
-        jdbc.update("UPDATE habit SET is_active = false WHERE id = ?", brokenHabit);
+    void archivedHabitIsNotMissed() throws Exception {
+        jdbc.update("INSERT INTO habit_archive_period (habit_id, archived_on) VALUES (?, ?)", brokenHabit, Date.valueOf(YESTERDAY));
 
         runJob();
 

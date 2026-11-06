@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -80,8 +81,10 @@ public class Habit {
     @Column(name = "streak_days_since_last_freeze", nullable = false)
     private short streakDaysSinceLastFreeze;
 
-    @Column(name = "is_active", nullable = false)
-    private boolean active = true;
+    /** Lue en base, pas écrite : après un archivage, {@code EntityManager.refresh} met la valeur à jour. */
+    @Setter(AccessLevel.NONE)
+    @Formula("exists(select 1 from habit_archive_period p where p.habit_id = id and p.restored_on is null)")
+    private boolean archived;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

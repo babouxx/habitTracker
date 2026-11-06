@@ -8,6 +8,7 @@ import com.baboux.perso.habittracker.recurrence.RecurrenceEngine;
 import com.baboux.perso.habittracker.recurrence.RecurrenceRule;
 import com.baboux.perso.habittracker.task.GlobalId;
 import com.baboux.perso.habittracker.user.UserTime;
+import jakarta.persistence.EntityManager;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -25,6 +26,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -35,12 +37,12 @@ public class HabitService {
 
     private static final String DURATION_UNIT = "min";
 
-    public record HabitView(Long id, String name, HabitTrackingType trackingType, HabitGoalType goalType, boolean isActive,
+    public record HabitView(Long id, String name, HabitTrackingType trackingType, HabitGoalType goalType, boolean archived,
                             Long categoryId, Long recurrenceRuleId, Integer timesPerWeek, int currentStreak, int bestStreak,
                             int streakFreezeStock, Double targetValue, String unit) {
 
         static HabitView of(Habit habit) {
-            return new HabitView(habit.getId(), habit.getName(), habit.getTrackingType(), habit.getGoalType(), habit.isActive(),
+            return new HabitView(habit.getId(), habit.getName(), habit.getTrackingType(), habit.getGoalType(), habit.isArchived(),
                     habit.getCategory() == null ? null : habit.getCategory().getId(),
                     habit.getRecurrenceRule() == null ? null : habit.getRecurrenceRule().getId(),
                     habit.getTimesPerWeek() == null ? null : habit.getTimesPerWeek().intValue(),
@@ -119,7 +121,6 @@ public class HabitService {
     /** {@code null} = champ inchangé, d'où le motif plutôt que {@code @NotBlank}. */
     public record UpdateHabitInput(@Pattern(regexp = "(?s).*\\S.*", message = "ne doit pas être vide") @Size(max = 200) String name,
                                    String categoryId,
-                                   Boolean isActive,
                                    HabitGoalType goalType,
                                    Double targetValue,
                                    @Size(max = 50) String unit,
@@ -129,6 +130,8 @@ public class HabitService {
 
     private final HabitRepository habitRepository;
     private final HabitEntryRepository entryRepository;
+    private final HabitArchivePeriodRepository archivePeriodRepository;
+    private final EntityManager entityManager;
     private final CategoryRepository categoryRepository;
     private final RecurrenceRuleRepository recurrenceRuleRepository;
     private final RecurrenceEngine recurrenceEngine;
@@ -136,10 +139,13 @@ public class HabitService {
     private final UserTime userTime;
 
     public HabitService(HabitRepository habitRepository, HabitEntryRepository entryRepository,
+                        HabitArchivePeriodRepository archivePeriodRepository, EntityManager entityManager,
                         CategoryRepository categoryRepository, RecurrenceRuleRepository recurrenceRuleRepository,
                         RecurrenceEngine recurrenceEngine, StreakService streakService, UserTime userTime) {
         this.habitRepository = habitRepository;
         this.entryRepository = entryRepository;
+        this.archivePeriodRepository = archivePeriodRepository;
+        this.entityManager = entityManager;
         this.categoryRepository = categoryRepository;
         this.recurrenceRuleRepository = recurrenceRuleRepository;
         this.recurrenceEngine = recurrenceEngine;
@@ -148,8 +154,50 @@ public class HabitService {
     }
 
     @Transactional(readOnly = true)
-    public List<HabitView> list(Long userId) {
-        return habitRepository.findAllForUser(userId).stream().map(HabitView::of).toList();
+    public List<HabitView> list(Long userId, boolean archived) {
+        return habitRepository.findAllForUser(userId).stream()
+                .filter(habit -> habit.isArchived() == archived)
+                .map(HabitView::of)
+                .toList();
+    }
+
+    /** Insensible à la casse et aux espaces en trop ; la plus récemment archivée gagne. */
+    @Transactional(readOnly = true)
+    public HabitView archivedByName(Long userId, String name) {
+        String wanted = normalized(name);
+        return habitRepository.findArchivedForUser(userId).stream()
+                .filter(habit -> normalized(habit.getName()).equals(wanted))
+                .findFirst()
+                .map(HabitView::of)
+                .orElse(null);
+    }
+
+    private static String normalized(String name) {
+        return name.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    @Transactional
+    public HabitView archive(Long userId, Long habitId) {
+        Habit habit = habitRepository.findForUpdate(habitId, userId).orElseThrow(NotFoundException::new);
+        if (!habit.isArchived()) {
+            archivePeriodRepository.saveAndFlush(new HabitArchivePeriod(habitId, userTime.today(userId)));
+            entityManager.refresh(habit);
+        }
+        return HabitView.of(habit);
+    }
+
+    /** Streak, gels et historique reviennent tels quels : les jours archivés étaient neutres. */
+    @Transactional
+    public HabitView restore(Long userId, Long habitId) {
+        Habit habit = habitRepository.findForUpdate(habitId, userId).orElseThrow(NotFoundException::new);
+        LocalDate today = userTime.today(userId);
+        archivePeriodRepository.findByHabitIdAndRestoredOnIsNull(habitId).ifPresent(period -> {
+            period.restoreOn(today);
+            archivePeriodRepository.flush();
+            entityManager.refresh(habit);
+            refreshStreak(habit, today);
+        });
+        return HabitView.of(habit);
     }
 
     @Transactional(readOnly = true)
@@ -173,10 +221,10 @@ public class HabitService {
     }
 
     public boolean isDueOn(Habit habit, LocalDate date) {
-        return habit.isActive() && occursByRule(habit, date);
+        return !habit.isArchived() && occursByRule(habit, date);
     }
 
-    /** La règle seule, sans l'état actif : le rejeu d'un streak doit juger le passé d'une habitude désactivée. */
+    /** La règle seule, sans l'archivage : le rejeu d'un streak juge le passé, archivé ou non. */
     public boolean occursByRule(Habit habit, LocalDate date) {
         return habit.getRecurrenceRule() != null
                 && recurrenceEngine.occursOn(habit.getRecurrenceRule().toDomain(), date);
@@ -234,9 +282,6 @@ public class HabitService {
         }
         if (input.categoryId() != null) {
             habit.setCategory(ownedCategory(userId, input.categoryId()));
-        }
-        if (input.isActive() != null) {
-            habit.setActive(input.isActive());
         }
         if (input.goalType() != null || input.targetValue() != null || input.unit() != null) {
             HabitGoalType goalType = input.goalType() != null ? input.goalType() : habit.getGoalType();
@@ -326,10 +371,12 @@ public class HabitService {
 
     /** Idempotent : le batch peut l'appeler autant de fois qu'il veut. Toujours rejoué depuis l'historique. */
     public void refreshStreak(Habit habit, LocalDate today) {
+        List<HabitArchivePeriod> periods = archivePeriodRepository.findByHabitId(habit.getId());
         Map<LocalDate, HabitEntryStatus> statuses = entryRepository.findByHabitIdOrderByEntryDate(habit.getId()).stream()
                 .collect(Collectors.toMap(HabitEntry::getEntryDate, HabitEntry::getStatus));
         List<DayOutcome> outcomes = StreakReplay.outcomes(new StreakReplay.Input(today, statuses,
-                date -> occursByRule(habit, date), date -> false, habit.passesWithoutEntry(),
+                date -> occursByRule(habit, date),
+                date -> periods.stream().anyMatch(period -> period.covers(date)), habit.passesWithoutEntry(),
                 habit.getTimesPerWeek() == null ? null : habit.getTimesPerWeek().intValue()));
         habit.applyStreak(streakService.recomputeFromHistory(outcomes));
     }

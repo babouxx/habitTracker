@@ -27,13 +27,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <pre>
  * enum HabitTrackingType { BINARY QUANTITATIVE SCALE }
  * enum HabitEntryStatus { DONE MISSED SKIPPED FROZEN }
- * type Habit { id: ID!  name: String!  trackingType: HabitTrackingType!  isActive: Boolean!  category: Category
+ * type Habit { id: ID!  name: String!  trackingType: HabitTrackingType!  archived: Boolean!  category: Category
  *              currentStreak: Int!  bestStreak: Int!  streakFreezeStock: Int!
  *              entries(from: Date!, to: Date!): [HabitEntry!]! }
  * type HabitEntry { id: ID!  date: Date!  status: HabitEntryStatus!  value: Float  note: String }
  * input CreateHabitInput { name: String!  trackingType: HabitTrackingType!  categoryId: ID  recurrence: RecurrenceInput
  *                          targetValue: Float  unit: String }
- * input UpdateHabitInput { name: String  categoryId: ID  isActive: Boolean }
+ * input UpdateHabitInput { name: String  categoryId: ID }
  *
  * type Query    { habits: [Habit!]!   habit(id: ID!): Habit }
  * type Mutation { createHabit(input: CreateHabitInput!): Habit!
@@ -49,7 +49,7 @@ class HabitGraphQlIT extends AbstractPostgresIT {
 
     private static final String CREATE = """
             mutation($input: CreateHabitInput!) {
-              createHabit(input: $input) { id name trackingType isActive currentStreak bestStreak streakFreezeStock }
+              createHabit(input: $input) { id name trackingType archived currentStreak bestStreak streakFreezeStock }
             }""";
 
     private static final String LOG = """
@@ -109,7 +109,7 @@ class HabitGraphQlIT extends AbstractPostgresIT {
 
             assertThat(response.<String>path("$.data.createHabit.name")).isEqualTo("Lire 10 pages");
             assertThat(response.<String>path("$.data.createHabit.trackingType")).isEqualTo("BINARY");
-            assertThat(response.<Boolean>path("$.data.createHabit.isActive")).isTrue();
+            assertThat(response.<Boolean>path("$.data.createHabit.archived")).isFalse();
             assertThat(response.<Integer>path("$.data.createHabit.currentStreak")).isZero();
             assertThat(response.<Integer>path("$.data.createHabit.bestStreak")).isZero();
             assertThat(response.<Integer>path("$.data.createHabit.streakFreezeStock")).isZero();
@@ -158,17 +158,16 @@ class HabitGraphQlIT extends AbstractPostgresIT {
     class UpdateHabit {
 
         private static final String UPDATE = """
-                mutation($id: ID!, $input: UpdateHabitInput!) { updateHabit(id: $id, input: $input) { name isActive } }""";
+                mutation($id: ID!, $input: UpdateHabitInput!) { updateHabit(id: $id, input: $input) { name } }""";
 
         @Test
-        void renamesAndDeactivates() throws Exception {
+        void renames() throws Exception {
             String id = createHabitId("Avant", token);
 
-            Response response = graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("name", "Après", "isActive", false)), token)
+            Response response = graphQl.execute(UPDATE, Map.of("id", id, "input", Map.of("name", "Après")), token)
                     .assertNoErrors();
 
             assertThat(response.<String>path("$.data.updateHabit.name")).isEqualTo("Après");
-            assertThat(response.<Boolean>path("$.data.updateHabit.isActive")).isFalse();
         }
 
         @Test

@@ -30,8 +30,13 @@ class HabitGraphQlController {
     private final CategoryService categories;
 
     @QueryMapping(name = "habits")
-    List<HabitView> habitList(@AuthenticationPrincipal Jwt jwt) {
-        return habits.list(CurrentUser.id(jwt));
+    List<HabitView> habitList(@Argument boolean archived, @AuthenticationPrincipal Jwt jwt) {
+        return habits.list(CurrentUser.id(jwt), archived);
+    }
+
+    @QueryMapping
+    HabitView archivedHabitByName(@Argument String name, @AuthenticationPrincipal Jwt jwt) {
+        return habits.archivedByName(CurrentUser.id(jwt), name);
     }
 
     @QueryMapping
@@ -48,6 +53,16 @@ class HabitGraphQlController {
     HabitView updateHabit(@Argument String id, @Argument @Valid HabitService.UpdateHabitInput input,
                           @AuthenticationPrincipal Jwt jwt) {
         return habits.update(CurrentUser.id(jwt), GlobalId.decode("Habit", id), input);
+    }
+
+    @MutationMapping
+    HabitView archiveHabit(@Argument String id, @AuthenticationPrincipal Jwt jwt) {
+        return habits.archive(CurrentUser.id(jwt), GlobalId.decode("Habit", id));
+    }
+
+    @MutationMapping
+    HabitView restoreHabit(@Argument String id, @AuthenticationPrincipal Jwt jwt) {
+        return habits.restore(CurrentUser.id(jwt), GlobalId.decode("Habit", id));
     }
 
     @MutationMapping

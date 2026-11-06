@@ -45,7 +45,7 @@ class HabitSchemaIT extends AbstractPostgresIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"habit", "habit_entry", "habit_tag"})
+    @ValueSource(strings = {"habit", "habit_entry", "habit_tag", "habit_archive_period"})
     void habitTablesExist(String table) {
         assertThat(db.count("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?", table))
                 .isEqualTo(1);
@@ -68,11 +68,10 @@ class HabitSchemaIT extends AbstractPostgresIT {
                 "INSERT INTO habit (user_id, name, tracking_type) VALUES (?, 'Lire', 'BINARY') RETURNING id", Long.class, userId);
 
         assertThat(jdbc.queryForMap("""
-                SELECT current_streak, best_streak, streak_freeze_stock, streak_days_since_last_freeze, is_active
+                SELECT current_streak, best_streak, streak_freeze_stock, streak_days_since_last_freeze
                 FROM habit WHERE id = ?""", habit))
                 .containsEntry("current_streak", 0)
-                .containsEntry("best_streak", 0)
-                .containsEntry("is_active", true);
+                .containsEntry("best_streak", 0);
     }
 
     @ParameterizedTest
