@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guichet dans l'app</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+  :root { color-scheme: light; --page: #F1F1EF; --page-text: #1B1C20; --page-soft: #5A5C63; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--page-text); font: 16px/1.5 'Public Sans', system-ui, sans-serif; padding: 32px 16px 56px; }
+  header.intro { max-width: 1040px; margin: 0 auto 32px; }
+  header.intro h1 { font: 700 34px/1.1 'Barlow Condensed', sans-serif; margin: 0 0 6px; }
+  header.intro p { margin: 0; color: var(--page-soft); max-width: 62ch; }
+  .board { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px 24px; justify-items: center; align-items: start; }
+  figure { margin: 0; width: 100%; max-width: 330px; }
+  figcaption { padding: 14px 4px 0; font-size: 15px; color: var(--page-soft); }
+  figcaption strong { display: block; color: var(--page-text); font-size: 17px; }
+
+  .day { --paper: #E3E8E4; --text: #1D2230; --soft: #535A66; --ink: #4A2BB0; --line: #B9C2BE; --slot: #A5AEAC; --late: #A8231B; --field: #F2F5F2; --blend: multiply; }
+  .night { --paper: #171A26; --text: #E6E8EC; --soft: #A6ADBB; --ink: #B7A6FF; --line: #333848; --slot: #4A5064; --late: #FF9A8B; --field: #22263A; --blend: normal; }
+
+  .phone { background: var(--paper); color: var(--text); border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; min-height: 600px; }
+  .body { padding: 28px 18px 14px; flex: 1; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  h3 { margin: 0; font: 700 34px/1 'Barlow Condensed', sans-serif; }
+  .date { margin: 6px 0 0; font-size: 14px; color: var(--soft); }
+  .score { font: 700 26px/1 'Barlow Condensed', sans-serif; color: var(--ink); }
+  .group { margin: 14px 0 0; font-size: 14px; font-weight: 700; color: var(--soft); }
+
+  .row { all: unset; box-sizing: border-box; position: relative; display: grid; grid-template-columns: 1fr 72px; align-items: center; width: 100%; min-height: 64px; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .row:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 8px; }
+  .label { display: block; font-size: 16px; line-height: 1.25; }
+  .sub { display: block; font-size: 13px; color: var(--soft); margin-top: 2px; }
+  .sub.late { color: var(--late); font-weight: 700; }
+  .slot { position: relative; justify-self: center; display: block; width: 54px; height: 54px; border: 2px dashed var(--slot); border-radius: 50%; }
+  .row[aria-checked="true"] .slot, .value.reached .slot { border-color: transparent; }
+  .stamp { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; color: var(--ink); filter: url(#ink); mix-blend-mode: var(--blend); pointer-events: none; opacity: 0; transform: rotate(var(--r)) translate(var(--dx), var(--dy)) scale(1.5); }
+  .row[aria-checked="true"] .stamp, .value.reached .stamp { opacity: .94; transform: rotate(var(--r)) translate(var(--dx), var(--dy)) scale(1); transition: transform 150ms cubic-bezier(.3, 0, .2, 1), opacity 90ms; }
+  .value { cursor: default; }
+  .amount { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 1px; font: 700 20px/1 'Barlow Condensed', sans-serif; }
+  .amount input { all: unset; width: 26px; text-align: right; border-bottom: 2px solid var(--ink); }
+  .amount input:focus-visible { background: var(--field); }
+  .value.reached .amount { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { .stamp { transition: none !important; } }
+
+  nav { display: flex; border-top: 1px solid var(--line); }
+  nav { justify-content: space-between; padding: 0 12px; }
+  nav span { flex: none; text-align: center; padding: 9px 0 11px; font: 600 14px/1 'Barlow Condensed', sans-serif; color: var(--soft); border-top: 3px solid transparent; margin-top: -1px; }
+  nav span.on { color: var(--ink); border-top-color: var(--ink); }
+
+  .cachet-wrap { display: flex; align-items: center; gap: 14px; margin: 6px 0 18px; }
+  .big { position: relative; width: 112px; height: 112px; flex: none; }
+  .big .stamp { width: 112px; height: 112px; margin: -56px 0 0 -56px; opacity: .94; transform: rotate(-7deg); }
+  .cachet-text { font-size: 15px; }
+  .cachet-text b { display: block; font: 700 26px/1 'Barlow Condensed', sans-serif; color: var(--ink); margin-bottom: 4px; }
+  .scroller { overflow-x: auto; padding-bottom: 8px; }
+  .year { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 15px); grid-auto-columns: 15px; gap: 3px; width: max-content; }
+  .cell { all: unset; width: 15px; height: 15px; border-radius: 50%; cursor: pointer; display: block; }
+  .cell:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .cell.none { cursor: default; }
+  .cell.l0 { background: radial-gradient(circle, var(--ink) 2.5px, transparent 3px); }
+  .cell.l1 { background: radial-gradient(circle, var(--ink) 4px, transparent 4.5px); }
+  .cell.l2 { background: radial-gradient(circle, var(--ink) 5.5px, transparent 6px); }
+  .cell.l3 { background: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--soft); margin: 12px 0 0; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend .cell { cursor: default; flex: none; }
+  .note { font-size: 14px; color: var(--soft); margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>Le Guichet dans le reste de l'app</h1>
+  <p>Touche les lignes, saisis une valeur dans « Boire de l'eau » (2 ou plus) et touche des points dans Stats. Dis-moi ce qui te gêne.</p>
+</header>
+
+<main class="board">
+  <figure>
+    <section class="phone day" data-screen="today" aria-label="Ma journée en thème clair"></section>
+    <figcaption><strong>Ma journée, le jour</strong>Habitude chiffrée : la valeur s'écrit dans le rond, et le cachet la reprend quand l'objectif est atteint.</figcaption>
+  </figure>
+  <figure>
+    <section class="phone day" data-screen="stats" aria-label="Statistiques"></section>
+    <figcaption><strong>Stats : la planche de cachets</strong>Plus la journée est réussie, plus la marque d'encre est grosse. Un jour sans rien de prévu reste vide, sans marque.</figcaption>
+  </figure>
+  <figure>
+    <section class="phone night" data-screen="today" aria-label="Ma journée en thème sombre"></section>
+    <figcaption><strong>Le soir</strong>Le thème sombre suit le réglage du téléphone, comme aujourd'hui. L'encre violette s'éclaircit pour rester lisible.</figcaption>
+  </figure>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="4" result="wobble"/>
+    <feDisplacementMap in="SourceGraphic" in2="wobble" scale="1.5" result="rough"/>
+    <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9" result="grain"/>
+    <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -6 4.5" result="mask"/>
+    <feComposite in="rough" in2="mask" operator="in"/>
+  </filter>
+</svg>
+
+<script>
+  let uid = 0;
+  const cachet = (top, mid, low, midSize = 38) => {
+    const id = `arc${uid++}`;
+    return `<svg class="stamp" viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">
+      <defs><path id="${id}" d="M 15 50 A 35 35 0 0 1 85 50"/></defs>
+      <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3.5"/>
+      <circle cx="50" cy="50" r="29" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <g font-family="Barlow Condensed" font-weight="700">
+        <text font-size="13" letter-spacing="1.6"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${top}</textPath></text>
+        <text x="50" y="60" text-anchor="middle" font-size="${midSize}" class="mid">${mid}</text>
+        <text x="50" y="72" text-anchor="middle" font-size="10.5">${low}</text>
+      </g></svg>`;
+  };
+
+  const nav = (active) => `<nav aria-hidden="true">${['Ma journée', 'Tâches', 'Habitudes', 'Listes', 'Stats', 'Réglages'].map((t) => `<span class="${t === active ? 'on' : ''}">${t}</span>`).join('')}</nav>`;
+  const style = (r, dx, dy) => `--r:${r}deg;--dx:${dx}px;--dy:${dy}px`;
+  const check = (label, sub, done, tilt, late) => `<button class="row" role="checkbox" aria-checked="${done}" aria-label="${label}" style="${style(...tilt)}">
+      <span><span class="label">${label}</span><span class="sub${late ? ' late' : ''}">${sub}</span></span>
+      <span class="slot">${cachet('VENDREDI', '6', 'NOV 26')}</span></button>`;
+
+  const today = () => `<div class="body">
+      <div class="top"><div><h3>Ma journée</h3><p class="date">vendredi 6 novembre</p></div><span class="score">40 %</span></div>
+      <p class="group">Habitudes</p>
+      ${check('Lire 20 pages', '12 jours de suite', true, [-9, 2, -1])}
+      <div class="row value" style="${style(6, -1, 1)}">
+        <span><span class="label">Boire de l'eau</span><span class="sub">Objectif 2 L, 8 jours de suite</span></span>
+        <span class="slot">${cachet('VENDREDI', '2 L', 'NOV 26', 30)}
+          <label class="amount"><input inputmode="decimal" value="1,5" aria-label="Valeur de Boire de l'eau">&nbsp;L</label></span>
+      </div>
+      ${check('Méditer', '31 jours de suite', false, [-4, 1, 1])}
+      <p class="group">Tâches</p>
+      ${check('Payer le loyer', 'En retard, mar. 3 nov.', false, [11, -1, -2], true)}
+      ${check('Appeler le dentiste', 'À 14:30', true, [-13, 2, 0])}
+    </div>${nav('Ma journée')}`;
+
+  // Année de démonstration figée : même planche à chaque ouverture.
+  const days = [];
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const start = new Date(2026, 0, 1);
+  const offset = (start.getDay() + 6) % 7;
+  for (let i = 0; i < offset; i++) days.push(null);
+  for (let d = new Date(start); d.getFullYear() === 2026; d.setDate(d.getDate() + 1)) {
+    const future = d > new Date(2026, 10, 6);
+    const n = random();
+    const score = future || n < .08 ? null : Math.round(Math.min(100, 25 + random() * 90));
+    days.push({ date: new Date(d), score });
+  }
+  const level = (s) => s == null ? 'none' : s < 25 ? 'l0' : s < 50 ? 'l1' : s < 80 ? 'l2' : 'l3';
+  const dayNames = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
+  const months = ['JAN', 'FÉV', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
+  const legend = (c, t) => `<span><i class="cell ${c}"></i>${t}</span>`;
+
+  const stats = () => `<div class="body">
+      <div class="top"><div><h3>Stats</h3><p class="date">2026, 71 % en moyenne</p></div></div>
+      <div class="cachet-wrap"><div class="big"></div><div class="cachet-text"></div></div>
+      <div class="scroller"><div class="year">${days.map((d, i) => d
+        ? `<button class="cell ${level(d.score)}" data-i="${i}" aria-label="${d.date.toLocaleDateString('fr-FR')}, ${d.score == null ? 'rien de prévu' : `score ${d.score}`}"></button>`
+        : '<span class="cell none"></span>').join('')}</div></div>
+      <div class="legend">${legend('l0', 'moins de 25 %')}${legend('l1', '25 à 49 %')}${legend('l2', '50 à 79 %')}${legend('l3', '80 % et plus')}</div>
+      <p class="note">Dans l'app, toucher un jour ouvre son détail, avec son cachet en haut.</p>
+    </div>${nav('Stats')}`;
+
+  document.querySelectorAll('.phone').forEach((phone) => {
+    phone.innerHTML = phone.dataset.screen === 'stats' ? stats() : today();
+
+    phone.querySelectorAll('button.row').forEach((row) => row.addEventListener('click', () => {
+      row.setAttribute('aria-checked', String(row.getAttribute('aria-checked') !== 'true'));
+      score();
+    }));
+    const score = () => {
+      const el = phone.querySelector('.score');
+      if (!el) return;
+      const rows = phone.querySelectorAll('.row');
+      const done = phone.querySelectorAll('button.row[aria-checked="true"], .value.reached').length;
+      el.textContent = `${Math.round(100 * done / rows.length)} %`;
+    };
+    phone.querySelectorAll('.amount input').forEach((input) => input.addEventListener('input', () => {
+      const n = Number(input.value.replace(',', '.'));
+      const row = input.closest('.value');
+      const reached = n >= 2;
+      row.classList.toggle('reached', reached);
+      if (reached) row.querySelector('.mid').textContent = `${String(n).replace('.', ',')} L`;
+      score();
+    }));
+
+    const scroller = phone.querySelector('.scroller');
+    if (scroller) {
+      const show = (d) => {
+        phone.querySelector('.big').innerHTML = cachet(dayNames[d.date.getDay()], d.date.getDate(), `${months[d.date.getMonth()]} 26`);
+        phone.querySelector('.cachet-text').innerHTML = d.score == null
+          ? '<b>Rien de prévu</b>Ce jour ne compte pas dans ta moyenne.'
+          : `<b>${d.score} %</b>${d.date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}`;
+      };
+      phone.querySelectorAll('button.cell').forEach((cell) => cell.addEventListener('click', () => show(days[cell.dataset.i])));
+      show(days.filter((d) => d && d.date <= new Date(2026, 10, 6)).at(-1));
+      const lastDay = days.findLastIndex((d) => d && d.date <= new Date(2026, 10, 6));
+      new ResizeObserver(() => { scroller.scrollLeft = (Math.floor(lastDay / 7) + 1) * 18 - scroller.clientWidth; }).observe(scroller);
+    }
+  });
+</script>
+</body>
+</html>
