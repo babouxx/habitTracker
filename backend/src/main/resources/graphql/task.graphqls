@@ -49,6 +49,7 @@ input UpdateTaskInput {            # un champ absent reste inchangé ; dueAt et 
     dueKind: DueKind
     remindAt: DateTime
     categoryId: ID
+    tagIds: [ID!]                    # absent ou null : tags inchangés ; [] les retire
 }
 
 extend type Query {

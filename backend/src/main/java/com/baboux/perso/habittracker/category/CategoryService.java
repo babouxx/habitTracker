@@ -9,8 +9,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -70,6 +74,28 @@ public class CategoryService {
         } catch (DataIntegrityViolationException e) {
             throw new InvalidInputException("Un tag porte déjà ce nom");
         }
+    }
+
+    /**
+     * Retrouve les tags de l'utilisateur par nom, sans tenir compte de la casse, et crée les absents avec une couleur de la palette.
+     * Un tag existant garde son écriture ; un tag nouveau garde celle de la saisie.
+     */
+    @Transactional
+    public Set<Tag> findOrCreateTags(Long userId, List<String> names) {
+        Map<String, Tag> known = new HashMap<>();
+        List<Tag> existing = tagRepository.findByUserIdOrderByName(userId);
+        existing.forEach(tag -> known.put(tag.getName().toLowerCase(Locale.ROOT), tag));
+        Set<Tag> result = new LinkedHashSet<>();
+        int created = 0;
+        for (String name : names) {
+            Tag tag = known.get(name.toLowerCase(Locale.ROOT));
+            if (tag == null) {
+                tag = tagRepository.save(new Tag(userId, name, TagPalette.colorAt(existing.size() + created++)));
+                known.put(name.toLowerCase(Locale.ROOT), tag);
+            }
+            result.add(tag);
+        }
+        return result;
     }
 
     /** Pour le chargement par lot : les ids viennent de lignes déjà filtrées par utilisateur. */

@@ -2,9 +2,11 @@ package com.baboux.perso.habittracker.task;
 
 import com.baboux.perso.habittracker.category.Category;
 import com.baboux.perso.habittracker.category.CategoryRepository;
+import com.baboux.perso.habittracker.category.CategoryService;
 import com.baboux.perso.habittracker.category.CategoryService.TagView;
 import com.baboux.perso.habittracker.category.Tag;
 import com.baboux.perso.habittracker.category.TagRepository;
+import com.baboux.perso.habittracker.common.InvalidInputException;
 import com.baboux.perso.habittracker.common.NotFoundException;
 import com.baboux.perso.habittracker.common.PageInfo;
 import com.baboux.perso.habittracker.user.UserTime;
@@ -86,22 +88,26 @@ public class TaskService {
                                   ArgumentValue<OffsetDateTime> dueAt,
                                   DueKind dueKind,
                                   ArgumentValue<OffsetDateTime> remindAt,
-                                  String categoryId) {
+                                  String categoryId,
+                                  List<String> tagIds) {
     }
 
     private final TaskRepository taskRepository;
     private final SubtaskRepository subtaskRepository;
     private final CategoryRepository categoryRepository;
     private final TagRepository tagRepository;
+    private final CategoryService categoryService;
     private final UserTime userTime;
     private final Clock clock;
 
     public TaskService(TaskRepository taskRepository, SubtaskRepository subtaskRepository,
-                       CategoryRepository categoryRepository, TagRepository tagRepository, UserTime userTime, Clock clock) {
+                       CategoryRepository categoryRepository, TagRepository tagRepository, CategoryService categoryService,
+                       UserTime userTime, Clock clock) {
         this.taskRepository = taskRepository;
         this.subtaskRepository = subtaskRepository;
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
+        this.categoryService = categoryService;
         this.userTime = userTime;
         this.clock = clock;
     }
@@ -129,7 +135,11 @@ public class TaskService {
 
     @Transactional
     public TaskView create(Long userId, CreateTaskInput input) {
-        Task task = new Task(userId, input.title());
+        TaskTitleParser.ParsedTitle parsed = TaskTitleParser.parse(input.title());
+        if (parsed.title().isEmpty()) {
+            throw new InvalidInputException("Cette tâche n'a pas de titre");
+        }
+        Task task = new Task(userId, parsed.title());
         task.setDescription(input.description());
         applyDeadline(task, input.dueAt(), input.dueKind());
         task.setRemindAt(input.remindAt() == null ? null : input.remindAt().toInstant());
@@ -139,9 +149,11 @@ public class TaskService {
         if (input.categoryId() != null) {
             task.setCategory(ownedCategory(userId, input.categoryId()));
         }
+        Set<Tag> tags = new HashSet<>(categoryService.findOrCreateTags(userId, parsed.tags()));
         if (input.tagIds() != null) {
-            task.setTags(ownedTags(userId, input.tagIds()));
+            tags.addAll(ownedTags(userId, input.tagIds()));
         }
+        task.setTags(tags);
         return TaskView.of(taskRepository.saveAndFlush(task));
     }
 
@@ -169,6 +181,9 @@ public class TaskService {
         }
         if (input.categoryId() != null) {
             task.setCategory(ownedCategory(userId, input.categoryId()));
+        }
+        if (input.tagIds() != null) {
+            task.setTags(ownedTags(userId, input.tagIds()));
         }
         return TaskView.of(task);
     }
